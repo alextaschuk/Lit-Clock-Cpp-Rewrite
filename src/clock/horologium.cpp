@@ -156,17 +156,16 @@ void Horologium::PrepareNextQuote(bool clearScreen)
     auto start = std::chrono::steady_clock::now();
     WakeScreen();
 
-    // Perform a full refresh at the top of every hour. This helps prevent pixel ghosting.
+    // Perform a full refresh at the top of every hour, which helps prevent
+    // ghosting.
     if (clearScreen) {
-        spdlog::info("An hour has passed. Performing a full refresh on the display.");
+        spdlog::info("Performing a full refresh on the display at the top of the hour.");
         EPD_IT8951_Clear_Refresh(Dev_Info, Init_Target_Memory_Addr, INIT_Mode);
     }
 
-    std::uint8_t* nextImage = buffer.PopImage();
-    EPD_IT8951_4bp_Load(nextImage, 0, 0, Panel_Width, Panel_Height, Init_Target_Memory_Addr, true);
-
+    EPD_IT8951_4bp_Load(buffer.PopImage(), 0, 0, Panel_Width, Panel_Height, Init_Target_Memory_Addr, true);
     std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - start;
-    spdlog::info("Uploaded the next quote to the screen in {:.2f} s.", elapsed.count());
+    //spdlog::debug("Uploaded the next quote to the screen in {:.2f} s.", elapsed.count());
 }
 
 
@@ -196,9 +195,9 @@ void Horologium::WakeScreen()
 
 void Horologium::SleepScreen()
 {
-    if (screenAwake)
+    if (!screenAwake)
         return;
-    
+
     EPD_IT8951_WaitForDisplayReady();
     EPD_IT8951_Sleep();
     screenAwake = false;

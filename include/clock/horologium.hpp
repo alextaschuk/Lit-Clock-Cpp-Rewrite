@@ -74,7 +74,8 @@ class Horologium
         // true by default because EPD_IT8951_Init() leaves the controller running
         bool screenAwake = true;
 
-        //
+        // When the screen was last put to sleep. WakeScreen() waits at least 5
+        // seconds past this point before it wakes the display.
         std::chrono::steady_clock::time_point lastSleep{};
 
         std::vector<std::vector<Row>> quotes; // A cache for the quotes from a CSV file.
@@ -112,16 +113,9 @@ class Horologium
         int CacheQuotes();
 
         
-        // Preempts the next image by popping and uploading the image at the front of
-        // the buffer to the IT8951 controller's memory.
-        //
-        // This function is usually called right after `ShowPreparedQuote()` at the
-        // top of the while loop in `main()` of clock.cpp. An exception is made when
-        // the next image is for the top of the hour (i.e., HH:00) because a full
-        // refresh is performed at the top of every hour: the display sleeps until the
-        // next minute before this function is called, which prevents
-        // `clearScreen=true` from immediately wiping the screen after the image for
-        // HH:59 is displayed.
+        // Preempts the next image by popping the image at the front of the buffer and
+        // uploading it to the IT8951 controller's memory. The controller is left
+        // awake.
         //
         // clearScreen: true to clear the screen before uploading (done once an hour
         // to prevent ghosting). Clearing overwrites the controller's memory, so it
@@ -129,7 +123,8 @@ class Horologium
         void PrepareNextQuote(bool clearScreen);
  
 
-        // Refreshes the display with the uploaded image in `PrepareNextQuote()`.
+        // Refreshes the display with the uploaded image in `PrepareNextQuote()`. The
+        // controller is left awake.
         // 
         // Call this at the exact start of the minute, after `PrepareNextQuote()`.
         void ShowPreparedQuote();

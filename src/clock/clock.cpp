@@ -25,7 +25,8 @@ void Handler(int signo)
 }
 
 
-// Displays a message while the clock waits for the RPi to update its internal clock.
+// Displays a message while the clock waits for the RPi to update its internal
+// clock.
 void displayStartupMsg(Horologium& horologium)
 {
     Row startupMessage = {
@@ -82,21 +83,22 @@ int main()
     
     // TODO: Maybe push full refresh image (all white) onto controller's memory ahead of time for HH:00
     // could speed up refresh process.
-    
-    // This is bad practice, but it ensures that anything I might've missed is
-    // caught so that the screen can be cleared before the program exits.
     try {
         while(true)
         {
-            // If next image isn't for HH:00, prepare it immediately.
+            // Next image isn't for HH:00, prepare it immediately then sleep until the
+            // next minute.
             bool isTopOfHour = Horologium::LocalHourMinute(nextMinute).second == 0;
             if (!isTopOfHour)
                 horologium.PrepareNextQuote(false);
 
-            // If next image is for HH:00, don't prepare until HH:00.
+            // Next image is for HH:00 so don't prepare it until HH:00.
+            // Sleep the controller once per minute, while waiting. This also waits
+            // for the current update to finish.
+            horologium.SleepScreen();
             std::this_thread::sleep_until(nextMinute);
 
-            // make sure system clock hasn't jumped forward.
+            // re-build the buffer if the RPi's system clock jumps forward.
             if (std::chrono::system_clock::now() - nextMinute > MAX_LAG)
             {
                 spdlog::warn("The system clock jumped forward. Re-initializing the buffer from the current time.");
@@ -106,12 +108,16 @@ int main()
                 continue; // the next pass uploads a quote from the rebuilt buffer
             }
 
+            // perform full refresh, upload next image, and immediately show the next image.
             if (isTopOfHour)
                 horologium.PrepareNextQuote(true);
 
             horologium.ShowPreparedQuote();
             nextMinute += std::chrono::minutes(1);
         }
+    
+    // This is bad practice, but it ensures that anything I might've missed is
+    // caught so that the screen can be cleared before the program exits.
     } catch (const std::exception& e) {
         horologium.ClearAndExit(e.what(), true);
     }
