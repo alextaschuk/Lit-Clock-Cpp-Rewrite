@@ -71,6 +71,12 @@ class Horologium
         // The minute (hh:mm:00) of the quote most recently pushed onto the buffer.
         std::chrono::system_clock::time_point bufferedTime;
 
+        // true by default because EPD_IT8951_Init() leaves the controller running
+        bool screenAwake = true;
+
+        //
+        std::chrono::steady_clock::time_point lastSleep{};
+
         std::vector<std::vector<Row>> quotes; // A cache for the quotes from a CSV file.
 
         std::mt19937 rng{std::random_device{}()}; // Used to select a random row for times with >1 possible quotes.
