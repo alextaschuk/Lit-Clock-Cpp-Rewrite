@@ -4,7 +4,7 @@
     <img src="share/examples/demo.png" alt="A quote from \"Dune\" by Frank Herbert for 12:00 that reads \"The man crawled across a dune top. He was a mote caught in the glare of the noon sun\"" height="300"/>
 </p>
 
-This is a C++ rewrite of my [Literary Quote Clock](https://github.com/alextaschuk/Literary-Quote-Clock), which was originally written in Python. It has all of the Python clock's features and includes some improvements as well. The clock was written for Waveshare's 6-inch e-paper display, but is compatible with most of their IT8951 EPDs (thought, it will only work with an EPD connected to a Raspberry Pi).
+This is a C++ rewrite of my [Literary Quote Clock](https://github.com/alextaschuk/Literary-Quote-Clock), which was originally written in Python. It has all of the Python clock's features and includes some improvements as well. The clock was written for Waveshare's 6-inch e-paper display, but is compatible with all of their EPDs that have an IT8951 RPi HAT.
 
 - For developer information (e.g. how to manually build the clock), see [dev.md](/dev.md).
 
@@ -14,26 +14,25 @@ This is a C++ rewrite of my [Literary Quote Clock](https://github.com/alextaschu
 <details>
 <summary>Click to View</summary>
 
-1. [How to Set up the Clock](#how-to-set-up-the-clock)
-    1. [Materials](#materials)
-    2. [How to Install the Clock](#how-to-install-the-clock)
-    3. [How to Uninstall the Clock](#how-to-uninstall-the-clock)
-
-2. [Functionality Improvements and Changes](#functionality-improvements-and-changes)
+1. [How to Install the Clock](#how-to-install-the-clock)
+2. [How to Uninstall the Clock](#how-to-uninstall-the-clock)
+3. [Functionality Improvements and Changes](#functionality-improvements-and-changes)
     1. [Improved Vertical Text Spacing](#improved-vertical-text-spacing)
 
 </details>
 
 
-## How to Set up the Clock
+## How to Install the Clock
 
-### Materials
+### Clock Materials
 - [Raspberry Pi](https://www.raspberrypi.com/products/)
 - [Waveshare 6-inch E-ink Display & HAT](https://www.waveshare.com/6inch-hd-e-paper-hat.htm)
 
-### How to Install the Clock
+### Install Script 
 
-For documentation on how to manually build and install the clock, refer to the [Creating a Build Manually](/dev.md#creating-a-build-manually) section of [dev.md](/dev.md).
+For documentation on how to manually build and install the image saver and/or clock, refer to the [Creating a Build Manually](/dev.md#creating-a-build-manually) section of [dev.md](/dev.md).
+
+- _Note_: Step 1 of this section must to be completed before the clock can be built.
 
 1. Complete steps 1, 2, and 4 on the [Working with Raspberry Pi (SPI)](https://www.waveshare.com/wiki/6inch_HD_e-Paper_HAT#Working_with_Raspberry_Pi_.28SPI.29) section of Waveshare's wiki page:
     1. Ensure the screen is properly connected to the RPi.
@@ -48,7 +47,7 @@ For documentation on how to manually build and install the clock, refer to the [
     curl -fsSLO https://raw.githubusercontent.com/alextaschuk/Lit-Clock-Cpp-Rewrite/main/scripts/install_clock.sh
     ```
 
-    - _Note_: Once this script clones the repo, it will be deleted and replaced by the install script in the local repo, so it doesn't matter where it is downloaded to.
+    - _Note_: It doesn't matter where the script is downloaded to or ran from.
 
 3. Run the install script. It clones this repository into a `Lit-Clock-Cpp-Rewrite/` folder and completes the clock's install process:
 
@@ -65,7 +64,7 @@ For documentation on how to manually build and install the clock, refer to the [
     ```
 
 
-### How to Uninstall the Clock
+## How to Uninstall the Clock
 
 1. Run the uninstall script:
 
@@ -84,7 +83,7 @@ Writing this project in C++ gave me a lot more freedom in the way that quotes ar
 
 A drawback to the quote-to-image program I originally wrote in Python is that when creating a new `ImageFont.truetype` object from Pillow a `size` argument must be passed, which is the font's size, in pixels (i.e., the size of the font, already scaled to px units). I had to manually implement a lot of the the text writing functionality that Pillow provides via `ImageDraw.Draw.text`.
 
-The most significant improvement is how lines of text are vertically spaced apart. Pillow doesn't expose a TrueType font's linegap, so the spacing between two lines of text in my Python program is calculated with:
+Pillow doesn't expose a TrueType font's linegap, so the spacing between two lines of text in my Python program is calculated with:
 
 ```Python
 linegap = int(pen.font.getbbox("A")[3] + 4)
@@ -108,3 +107,8 @@ This improves the readability of text, especially for quotes that are several li
 <p align="center">
     <img src="share/examples/vertical-spacing-comparison.png" height="400"/>
 </p>
+
+
+### Optimized Waveshare Display Driver
+
+### Image Rendering Speed
