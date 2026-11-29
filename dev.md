@@ -9,7 +9,7 @@
 1. [Creating a Build Manually](#creating-a-build-manually)
     1. [Build Flags](#build-flags)
     2. [Manually Configuring a Build](#manually-configuring-a-build)
-    3. 
+    3. [Manually Running an Executable](#manually-running-an-executable)
 2. [Scripts](#scripts)
 3. [Adding Quotes and Text Formatting](#adding-quotes-and-text-formatting)
     1. [_Italic Text_](#italic-_-u005f-low-lineunderscore)
@@ -102,7 +102,7 @@ More manual work is required to compile the clock without running the install sc
 
     - `size_t SCREEN_WIDTH` / `size_t SCREEN_HEIGHT` (*optional*): These should match the pixel dimensions of your screen. By default, they are configured for the 6-inch 1448 x 1072 EPD.
 
-    - `std::string IMAGE_PATH` (*optional*): A path to the directory that images of rendered quotes should be stored in when the `save_images` executable is ran. By default, they are saved to an `images/` folder in the root of the project.
+    - _Note_: There are other global variables that can be modified to make further changes for the clock (e.g., if you want to change the background color of the clock to black, set `BG_COLOR=0`).
 
 3. Download [`quotes.csv`](https://github.com/alextaschuk/Literary-Quote-Clock/blob/main/quotes.csv) from the Python Clock's repository.
 
@@ -249,8 +249,3 @@ Which will be formatted as:
 <p align="center">
     <img src="share/examples/escape-formatting.png" height="400"/>
 </p>
-
-
-## Miscellaneous
-
-- [`constants.hpp`](/include/constants.hpp) has global variables that can be modified to make further changes for the clock (e.g., if you want to change the background color of the clock to black, set `BG_COLOR=0`).
