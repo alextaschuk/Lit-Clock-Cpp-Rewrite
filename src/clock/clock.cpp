@@ -7,6 +7,10 @@
 #include <signal.h>
 #include <thread>
 
+// Re-init the buffer if the RPi's system clock is more than 2 minutes ahead
+// of the loop.
+constexpr auto MAX_LAG = std::chrono::minutes(2);
+
 // Should be nullptr until clock setup is done in main().
 // Necessary for Handler() to clear the screen on SIGINT.
 static Horologium* activeHorologium = nullptr;
@@ -78,10 +82,6 @@ int main()
     
     // TODO: Maybe push full refresh image (all white) onto controller's memory ahead of time for HH:00
     // could speed up refresh process.
-
-    // Re-init the buffer if the RPi's system clock is more than 2 minutes ahead
-    // of the loop.
-    constexpr auto MAX_LAG = std::chrono::minutes(2);
     
     // This is bad practice, but it ensures that anything I might've missed is
     // caught so that the screen can be cleared before the program exits.

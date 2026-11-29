@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "spdlog/spdlog.h"
@@ -166,8 +167,6 @@ void Horologium::PrepareNextQuote(bool clearScreen)
 
     std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - start;
     spdlog::info("Uploaded the next quote to the screen in {:.2f} s.", elapsed.count());
-
-    SleepScreen();
 }
 
 
@@ -176,22 +175,34 @@ void Horologium::ShowPreparedQuote()
     WakeScreen();
     EPD_IT8951_4bp_Show(0, 0, Panel_Width, Panel_Height, Init_Target_Memory_Addr);
     spdlog::info("Displayed a new quote.");
-
     RefreshBuffer(); // render the next image while the screen updates
-    SleepScreen();   // waits for the update to finish before sleeping
 }
 
 
 void Horologium::WakeScreen()
 {
+    if (screenAwake)
+        return;
+
+    // Waking the controller within a couple of seconds of putting it to sleep
+    // causes the clock to hang. Waveshare's examples wait for at least 5 seconds,
+    // so this ensure the controller is asleep for a minimum of five seconds
+    // before waking.
+    std::this_thread::sleep_until(lastSleep + std::chrono::seconds(5));
     EPD_IT8951_SystemRun();
+    screenAwake = true;
 }
 
 
 void Horologium::SleepScreen()
 {
+    if (screenAwake)
+        return;
+    
     EPD_IT8951_WaitForDisplayReady();
     EPD_IT8951_Sleep();
+    screenAwake = false;
+    lastSleep = std::chrono::steady_clock::now();
 }
 
 
