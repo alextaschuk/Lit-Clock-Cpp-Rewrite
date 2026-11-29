@@ -65,18 +65,6 @@ For documentation on how to manually build and install the clock, refer to the [
     ```
 
 
-#### Installing From an Existing Clone, or Manually Cloning and Installing
-
-The repo must be cloned recursively (necessary to enable logger functions via spdlog). If you have already cloned the repository, run the install script from existing repository:
-
-```sh
-git clone --recursive https://github.com/alextaschuk/Lit-Clock-Cpp-Rewrite.git
-bash Lit-Clock-Cpp-Rewrite/scripts/install_clock.sh
-```
-
-- _Note_: If you forgot the `--recursive` flag, run `git submodule update --init` to clone the logging library locally before running the install script.
-
-
 ### How to Uninstall the Clock
 
 1. Run the uninstall script:
