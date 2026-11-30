@@ -11,9 +11,11 @@ This is a C++ rewrite of my [Literary Quote Clock](https://github.com/alextaschu
 <details open>
 <summary>Table of Contents</summary>
 
-1. [How to Install the Clock](#how-to-install-the-clock)
-2. [How to Uninstall the Clock](#how-to-uninstall-the-clock)
-3. [Functionality Improvements and Changes](#functionality-improvements-and-changes)
+1. [How to Install/Uninstall the Clock](#how-to-installuninstall-the-clock)
+    1. [Clock Materials](#clock-materials)
+    2. [Installing the Clock](#installing-the-clock)
+    3. [Uninstalling the Clock](#uninstalling-the-clock)
+2. [Improvements and Changes](#improvements-and-changes)
     1. [Improving the Vertical Spacing of Text](#improving-the-vertical-spacing-of-text)
     2. [Optimizing Waveshare's Display Driver](#optimizing-waveshares-display-driver)
 
@@ -26,7 +28,7 @@ This is a C++ rewrite of my [Literary Quote Clock](https://github.com/alextaschu
 - [Raspberry Pi](https://www.raspberrypi.com/products/)
 - [Waveshare 6-inch E-ink Display & HAT](https://www.waveshare.com/6inch-hd-e-paper-hat.htm)
 
-### Install Script 
+### Installing the Clock
 
 For documentation on how to manually build and install the image saver and/or clock, refer to the [Creating a Build Manually](/dev.md#creating-a-build-manually) section of [dev.md](/dev.md). Step 1 of this section must to be completed before the clock can be built.
 
@@ -60,7 +62,7 @@ For documentation on how to manually build and install the image saver and/or cl
     ```
 
 
-### How to Uninstall the Clock
+### Uninstalling the Clock
 
 1. Run the uninstall script:
 
@@ -71,7 +73,7 @@ For documentation on how to manually build and install the image saver and/or cl
     - _Note_: Though this is a destructive script, if the install script did not install a GPIO library (i.e., it was already installed on the RPi), the system-wide installation is not modified.
 
 
-## Functionality Improvements and Changes
+## Improvements and Changes
 
 ### Improving the Vertical Spacing of Text
 
