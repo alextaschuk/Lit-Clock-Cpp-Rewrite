@@ -122,7 +122,7 @@ static void EPD_IT8951_WriteData(UWORD Data)
 function :	write multi data
 parameter:  data
 ******************************************************************************/
-static void EPD_IT8951_WriteMuitiData(UWORD* Data_Buf, UDOUBLE Length)
+static void EPD_IT8951_WriteMultiData(UWORD* Data_Buf, UDOUBLE Length)
 {
     //Set Preamble for Write Command
 	UWORD Write_Preamble = 0x0000;
@@ -136,7 +136,7 @@ static void EPD_IT8951_WriteMuitiData(UWORD* Data_Buf, UDOUBLE Length)
 
     EPD_IT8951_ReadBusy();
 
-    UBYTE Block[4096]; // send 1024 words at a time
+    UBYTE Block[4096]; // send 2048 words at a time (4KB)
     UDOUBLE Block_Len = 0;
 
     for(UDOUBLE i = 0; i<Length; i++)
@@ -152,7 +152,7 @@ static void EPD_IT8951_WriteMuitiData(UWORD* Data_Buf, UDOUBLE Length)
 
     if (Block_Len > 0)
         DEV_SPI_Write_nByte(Block, Block_Len);
-    
+
     DEV_Digital_Write(EPD_CS_PIN, HIGH);
 }
 
@@ -423,7 +423,7 @@ static void EPD_IT8951_HostAreaPackedPixelWrite_1bp(IT8951_Load_Img_Info*Load_Im
     
     if(Packed_Write == true)
     {
-        EPD_IT8951_WriteMuitiData(Source_Buffer, Source_Buffer_Length);
+        EPD_IT8951_WriteMultiData(Source_Buffer, Source_Buffer_Length);
     }
     else
     {
@@ -464,7 +464,7 @@ static void EPD_IT8951_HostAreaPackedPixelWrite_2bp(IT8951_Load_Img_Info*Load_Im
 
     if(Packed_Write == true)
     {
-        EPD_IT8951_WriteMuitiData(Source_Buffer, Source_Buffer_Length);
+        EPD_IT8951_WriteMultiData(Source_Buffer, Source_Buffer_Length);
     }
     else
     {
@@ -505,7 +505,7 @@ static void EPD_IT8951_HostAreaPackedPixelWrite_4bp(IT8951_Load_Img_Info*Load_Im
 
     if(Packed_Write == true)
     {
-        EPD_IT8951_WriteMuitiData(Source_Buffer, Source_Buffer_Length);
+        EPD_IT8951_WriteMultiData(Source_Buffer, Source_Buffer_Length);
     }
     else
     {

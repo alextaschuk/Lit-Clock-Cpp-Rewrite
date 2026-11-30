@@ -108,9 +108,9 @@ This improves the readability of text, especially for quotes that are several li
 ### Optimized Waveshare's Display Driver
 
 #### TL;DR
-I fixed a bug in Waveshare's display driver and improved their `EPD_IT8951_WriteMuitiData()` function. 
+I fixed a bug in Waveshare's display driver and improved their `EPD_IT8951_WriteMultiData()` function. 
 
-|                               | Before Any Changes                                                      | After Bug Fix                    | After Optimizing `EPD_IT8951_WriteMuitiData()` |
+|                               | Before Any Changes                                                      | After Bug Fix                    | After Optimizing `EPD_IT8951_WriteMultiData()` |
 | ----------------------------- | ------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------- |
 | **SPI transactions for a single 4 bpp image**    | ~388,000 total (1 per word )                                         | 1                                | 1                                              |
 | **SPI library calls for a single 4 bpp image**   | ~1.55 million individual single-byte WRITE calls, plus several GPIO calls for each 16-bit word | ~776,000 WRITE calls, each containing 1 byte | ~190 WRITE calls, each containing a 4 KB block                     |
@@ -120,8 +120,8 @@ I fixed a bug in Waveshare's display driver and improved their `EPD_IT8951_Write
 
 The bug was in `EPD_IT8951_HostAreaPackedPixelWrite_1bp()`, `2bp()`, and `_4bp()`. Each has a local `Source_Buffer_Length` variable that holds the number of 16-bit words to send when `Packed_Write` is `true`, which sends the whole image to the IT8951 controller in a single SPI transaction. The variable was a `UWORD`, which holds at most 65,535. At 4 bpp, each word holds 4 pixels, so the clock's 1,448 x 1,072 display (1,552,256 pixels) needs 388,096 words. Stored in 16 bits, that silently wrapped around to 60,416, so only about 16% of each image was uploaded. Even at 1 bpp (16 pixels per word), any screen with more than 1,048,560 pixels overflowed. I changed `Source_Buffer_Length` to a `UDOUBLE`, which holds at most 4,294,967,295.
 
-#### Optimizing `EPD_IT8951_WriteMuitiData()`
+#### Optimizing `EPD_IT8951_WriteMultiData()`
 
-The `EPD_IT8951_WriteMuitiData()` wrote a buffer of data to the IT8951 controller in a single SPI transaction one byte at a time. This meant writing a single 4 bpp image took 776,128 SPI WRITE calls (display dimensions = 1448 x 1072 pixels = 1,552,256 / 2 since image is 4bpp, so 2 pixels per WRITE call = 776,128 bytes). I created `DEV_SPI_Write_nByte()`, which writes up to 2,048 words (4 KB) per SPI WRITE call, then modified `EPD_IT8951_WriteMuitiData()` to use `Write_nByte()` to write an image to the IT8951 controller. This reduced the ~776,000 SPI WRITE calls down to ~190 4 KB WRITE calls.
+The `EPD_IT8951_WriteMultiData()` wrote a buffer of data to the IT8951 controller in a single SPI transaction one byte at a time. This meant writing a single 4 bpp image took 776,128 SPI WRITE calls (display dimensions = 1448 x 1072 pixels = 1,552,256 / 2 since image is 4bpp, so 2 pixels per WRITE call = 776,128 bytes). I created `DEV_SPI_Write_nByte()`, which writes up to 2,048 words (4 KB) per SPI WRITE call, then modified `EPD_IT8951_WriteMultiData()` to use `Write_nByte()` to write an image to the IT8951 controller. This reduced the ~776,000 SPI WRITE calls down to ~190 4 KB WRITE calls.
 
 ### Image Rendering Speed
