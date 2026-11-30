@@ -4,25 +4,23 @@
     <img src="share/examples/demo.png" alt="A quote from \"Dune\" by Frank Herbert for 12:00 that reads \"The man crawled across a dune top. He was a mote caught in the glare of the noon sun\"" height="300"/>
 </p>
 
-This is a C++ rewrite of my [Literary Quote Clock](https://github.com/alextaschuk/Literary-Quote-Clock), which was written in Python originally. It has all of the Python clock's features, and even improves upon some of them. The clock was written for Waveshare's 6-inch e-paper display (EPD), but is compatible with all of their EPDs that have an IT8951 RPi HAT.
-
-- For developer information (e.g. how to manually build the clock), see [dev.md](/dev.md).
+This is a C++ rewrite of my [Literary Quote Clock](https://github.com/alextaschuk/Literary-Quote-Clock), which was written in Python originally. It has all of the Python clock's features, and even improves upon some of them. The clock was written for Waveshare's 6-inch e-paper display (EPD), but is compatible with all of their EPDs that have an IT8951 RPi HAT. For developer information (e.g. how to manually build the clock), see [dev.md](/dev.md).
 
 - The frame for this clock is a WIP.
 
-## Table of Contents
 <details open>
-<summary>Click to View</summary>
+<summary>Table of Contents</summary>
 
 1. [How to Install the Clock](#how-to-install-the-clock)
 2. [How to Uninstall the Clock](#how-to-uninstall-the-clock)
 3. [Functionality Improvements and Changes](#functionality-improvements-and-changes)
-    1. [Improved Vertical Text Spacing](#improved-vertical-text-spacing)
+    1. [Improving the Vertical Spacing of Text](#improving-the-vertical-spacing-of-text)
+    2. [Optimizing Waveshare's Display Driver](#optimizing-waveshares-display-driver)
 
 </details>
 
 
-## How to Install the Clock
+## How to Install/Uninstall the Clock
 
 ### Clock Materials
 - [Raspberry Pi](https://www.raspberrypi.com/products/)
@@ -62,7 +60,7 @@ For documentation on how to manually build and install the image saver and/or cl
     ```
 
 
-## How to Uninstall the Clock
+### How to Uninstall the Clock
 
 1. Run the uninstall script:
 
@@ -75,19 +73,18 @@ For documentation on how to manually build and install the image saver and/or cl
 
 ## Functionality Improvements and Changes
 
-### Improved Vertical Text Spacing
+### Improving the Vertical Spacing of Text
 
-Writing this project in C++ gave me a lot more freedom in the way that quotes are converted to images. A drawback to my original image rendering program in Python is that instantiating a new Pillow `ImageFont.truetype` object requires a `size` argument to be passed, which is the font's size, in pixels (i.e., the size of the font, already scaled to px units). I had to manually implement a lot of the the text writing functionality that Pillow provides via `ImageDraw.Draw.text`.
+A drawback to my original image rendering program in Python is that instantiating a new Pillow `ImageFont.truetype` object requires a `size` argument to be passed, which is the font's size, in pixels (i.e., the size of the font, already scaled to px units). Pillow doesn't expose a TrueType font's linegap, so the spacing between two lines of text in my Python program isn't exact. It's calculated with:
 
-Pillow doesn't expose a TrueType font's linegap, so the spacing between two lines of text in my Python program is calculated with:
 
 ```Python
 linegap = int(pen.font.getbbox("A")[3] + 4)
 ```
 
-- For a more in-depth explanation about Pillow's reasoning for this workaround, read this [comment](https://github.com/python-pillow/Pillow/issues/6469#issuecomment-1203036583).
+- For a more in-depth explanation about Pillow's reasoning for this workaround, read this: [comment](https://github.com/python-pillow/Pillow/issues/6469#issuecomment-1203036583).
 
-Since `stb_truetype.h` _does_ expose a TT font's linegap, it is much easier to calculate the font's intended vertical spacing between lines of text (scaled for px units):
+Since `stb_truetype.h` _does_ expose a TT font's linegap, it's possible to calculate the font's intended vertical spacing between lines of text (scaled for px units):
 
 ```C++
 int GetLineHeight(const stbtt_fontinfo& font, const float& fontScale)
@@ -105,14 +102,13 @@ This improves the readability of text, especially for quotes that are several li
 </p>
 
 
-### Optimized Waveshare's Display Driver
+### Optimizing Waveshare's Display Driver
 
-#### TL;DR
-I fixed a bug in Waveshare's display driver and improved their `EPD_IT8951_WriteMultiData()` function. 
+**TL;DR**: I fixed a bug in Waveshare's display driver and improved their `EPD_IT8951_WriteMultiData()` function. 
 
 |                               | Before Any Changes                                                      | After Bug Fix                    | After Optimizing `EPD_IT8951_WriteMultiData()` |
 | ----------------------------- | ------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------- |
-| **SPI transactions for a single 4 bpp image**    | ~388,000 total (1 per word )                                         | 1                                | 1                                              |
+| **SPI transactions for a single 4 bpp image**    | ~388,000 total (1 per word)                                         | 1                                | 1                                              |
 | **SPI library calls for a single 4 bpp image**   | ~1.55 million individual single-byte WRITE calls, plus several GPIO calls for each 16-bit word | ~776,000 WRITE calls, each containing 1 byte | ~190 WRITE calls, each containing a 4 KB block                     |
 | **Bytes the IT8951 controller receives** | ~1.55 MB                                                            | ~776 KB                          | ~776 KB                                        |
 
