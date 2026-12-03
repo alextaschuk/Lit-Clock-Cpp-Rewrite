@@ -67,22 +67,6 @@
 #include "dev_hardware_SPI.h"
 #endif
 
-/**
- * Terminology because there's a lot of confusing shit.
- *
- * "The IT8951" / "Display Controller ": The IT8951 chip on the HAT. It stores images in
- * its own SDRAM memory and drives the EPD's waveforms (the electrical signals to display
- * images onto the screen).
- *
- * "RPi" / "Host": The board that sends commands to the IT8951. It drives the SPI clock
- * (SCLK), chip select (CS) and data (MOSI) lines, drives the IT8951's reset line (RST),
- * and reads its ready line (HRDY).
- *
- * "SPI Controller": The SPI harware in the RPi's processor.
- *
- * "The Driver": Waveshare's code; the display driver.
-*/
-
 
 /**
  * GPIO pins
