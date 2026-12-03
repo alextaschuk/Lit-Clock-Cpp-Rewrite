@@ -35,11 +35,7 @@ int GPIO_Handle;
 int SPI_Handle;
 #endif
 
-/******************************************************************************
-function:	GPIO Write
-parameter:
-Info:
-******************************************************************************/
+
 void DEV_Digital_Write(UWORD Pin, UBYTE Value)
 {
 #ifdef BCM
@@ -51,11 +47,7 @@ void DEV_Digital_Write(UWORD Pin, UBYTE Value)
 #endif
 }
 
-/******************************************************************************
-function:	GPIO Read
-parameter:
-Info:
-******************************************************************************/
+
 UBYTE DEV_Digital_Read(UWORD Pin)
 {
 	UBYTE Read_Value = 0;
@@ -69,11 +61,7 @@ UBYTE DEV_Digital_Read(UWORD Pin)
 	return Read_Value;
 }
 
-/******************************************************************************
-function:	SPI Write
-parameter:
-Info:
-******************************************************************************/
+
 void DEV_SPI_WriteByte(UBYTE Value)
 {
 #ifdef BCM
@@ -86,19 +74,12 @@ void DEV_SPI_WriteByte(UBYTE Value)
 }
 
 
-// Writes several bytes of data over a single SPI transaction.
-//
-// Sends the same bytes as calling DEV_SPI_WriteByte() once per byte, but in
-// far fewer calls. This function primarily improves EPDs using lg, since the
-// library uses syscalls to write to SPI controller registers.
-//
-// Buf: the bytes to send, in order.
-// Len: the number of bytes to send.
 void DEV_SPI_Write_nByte(const UBYTE* Buf, UDOUBLE Len)
 {
 #ifdef BCM
-	bcm2835_spi_writenb((char*)Buf, Len);
+	bcm2835_spi_writenb((char*)Buf, Len); // send the buffer in one call
 #elif  LGPIO
+	// send the buffer in chunks of at most 4 KB (spidev rejects larger transfers by default)
     while (Len > 0)
 	{
         int Count = (Len > DEV_SPI_MAX_TRANSFER) ? DEV_SPI_MAX_TRANSFER : (int)Len;
@@ -113,17 +94,13 @@ void DEV_SPI_Write_nByte(const UBYTE* Buf, UDOUBLE Len)
         Len -= Count;
     }
 #elif GPIOD
+	// gpiod has no bulk write function, so send one byte per call
 	for (UDOUBLE i = 0; i < Len; i++)
 		DEV_HARDWARE_SPI_TransferByte(Buf[i]);
 #endif
 }
 
 
-/******************************************************************************
-function:	SPI Read
-parameter:
-Info:
-******************************************************************************/
 UBYTE DEV_SPI_ReadByte()
 {
 	UBYTE Read_Value = 0x00;
@@ -137,11 +114,7 @@ UBYTE DEV_SPI_ReadByte()
 	return Read_Value;
 }
 
-/******************************************************************************
-function:	Time delay for ms
-parameter:
-Info:
-******************************************************************************/
+
 void DEV_Delay_ms(UDOUBLE xms)
 {
 #ifdef BCM
@@ -157,11 +130,6 @@ void DEV_Delay_ms(UDOUBLE xms)
 }
 
 
-/******************************************************************************
-function:	Time delay for us
-parameter:
-Info:
-******************************************************************************/
 void DEV_Delay_us(UDOUBLE xus)
 {
 #ifdef BCM
@@ -175,39 +143,56 @@ void DEV_Delay_us(UDOUBLE xus)
 
 
 /**
- * GPIO Mode
-**/
+ * Sets a GPIO pin as an input or an output.
+ *
+ * Pin: the pin's BCM GPIO number.
+ * Mode: 0 for input, or any other value for output.
+ * 
+ * @note: The GPIO libraries have their own input and output constants,
+ * so we use those for `Mode`.
+ */
 static void DEV_GPIO_Mode(UWORD Pin, UWORD Mode)
 {
 #ifdef BCM
-	if(Mode == 0 || Mode == BCM2835_GPIO_FSEL_INPT) {
+	if(Mode == 0 || Mode == BCM2835_GPIO_FSEL_INPT)
 		bcm2835_gpio_fsel(Pin, BCM2835_GPIO_FSEL_INPT);
-	} else {
+	else
 		bcm2835_gpio_fsel(Pin, BCM2835_GPIO_FSEL_OUTP);
-	}
-#elif  LGPIO  
-    if(Mode == 0 || Mode == LG_SET_INPUT){
+#elif  LGPIO
+	// lg claims the pin, so another program can't use it 
+	// until DEV_Module_Exit() releases it
+    if(Mode == 0 || Mode == LG_SET_INPUT)
         lgGpioClaimInput(GPIO_Handle,LFLAGS,Pin);
-        // Debug("IN Pin = %d\r\n",Pin);
-    }else{
-        lgGpioClaimOutput(GPIO_Handle, LFLAGS, Pin, LG_LOW);
-        // Debug("OUT Pin = %d\r\n",Pin);
-    }
+    else
+        lgGpioClaimOutput(GPIO_Handle, LFLAGS, Pin, LG_LOW); // output pin starts LOW
 #elif GPIOD
-	if(Mode == 0 || Mode == GPIOD_IN) {
+	if(Mode == 0 || Mode == GPIOD_IN)
 		GPIOD_Direction(Pin, GPIOD_IN);
-		// Debug("IN Pin = %d\r\n",Pin);
-	} else {
+	else
 		GPIOD_Direction(Pin, GPIOD_OUT);
-		// Debug("OUT Pin = %d\r\n",Pin);
-	}
 #endif
+
+// Debug("IN Pin = %d\r\n",Pin);
+// Debug("OUT Pin = %d\r\n",Pin);
 }
 
 
 /**
- * GPIO Init
-**/
+ * Sets up the RST, CS, and HRDY (BUSY) pins that the display driver controls
+ * directly, then deselects the IT8951.
+ * 
+ * The RST and CS pins become outputs, and HRDY becomes an input.
+ *
+ * @note: `EPD_CS_PIN` is GPIO 8. When SPI is enabled, this pin normally belongs to the
+ * RPi's SPI controller as its CS pin (CE0), and the SPI controller sets it LOW at the
+ * start of every SPI call and HIGH at the end. The IT8951 treats everything sent while CS
+ * is `LOW` as one message (e.g., a command and its data) takes many SPI calls, so GPIO 8
+ * is made a plain output pin instead, and the driver sets it `LOW` and `HIGH` itself with
+ * `DEV_Digital_Write()`.
+ * 
+ * @note: When using bcm2835, this function must be called after `bcm2835_spi_begin()`
+ * (called in `DEV_Module_Init()`), which hands GPIO 8 back to the SPI controller.
+ */
 static void DEV_GPIO_Init(void)
 {
 #ifdef BCM
@@ -215,60 +200,54 @@ static void DEV_GPIO_Init(void)
 	DEV_GPIO_Mode(EPD_CS_PIN, BCM2835_GPIO_FSEL_OUTP);
 	DEV_GPIO_Mode(EPD_BUSY_PIN, BCM2835_GPIO_FSEL_INPT);
 
-	DEV_Digital_Write(EPD_CS_PIN, HIGH);
+	DEV_Digital_Write(EPD_CS_PIN, HIGH); // IT8951 ignores SPI bus until 1st command.
 
-#elif LGPIO
-	DEV_GPIO_Mode(EPD_BUSY_PIN, 0);
-	DEV_GPIO_Mode(EPD_RST_PIN, 1);
-    DEV_GPIO_Mode(EPD_CS_PIN, 1);
+#elif LGPIO || GPIOD
+	DEV_GPIO_Mode(EPD_BUSY_PIN, LOW);
+	DEV_GPIO_Mode(EPD_RST_PIN, HIGH);
+    DEV_GPIO_Mode(EPD_CS_PIN, HIGH);
 
-    DEV_Digital_Write(EPD_CS_PIN, 1);
-
-#elif GPIOD
-	DEV_GPIO_Mode(EPD_BUSY_PIN, 0);
-	DEV_GPIO_Mode(EPD_RST_PIN, 1);
-    DEV_GPIO_Mode(EPD_CS_PIN, 1);
-
-    DEV_Digital_Write(EPD_CS_PIN, 1);
+    DEV_Digital_Write(EPD_CS_PIN, HIGH);
 #endif
 	
 }
 
 
-
-/******************************************************************************
-function:	Module Initialize, the library and initialize the pins, SPI protocol
-parameter:
-Info:
-******************************************************************************/
 UBYTE DEV_Module_Init(void)
 {
     Debug("/***********************************/ \r\n");
 
 #ifdef BCM
-	if(!bcm2835_init()) {
+	if(!bcm2835_init())
+	{
 		Debug("bcm2835 init failed  !!! \r\n");
 		return 1;
-	} else {
+	}
+	else
+	{
 		Debug("bcm2835 init success !!! \r\n");
 	}
 
-	bcm2835_spi_begin();                                         //Start spi interface, set spi pin for the reuse function
-	bcm2835_spi_setBitOrder(BCM2835_SPI_BIT_ORDER_MSBFIRST);     //High first transmission
-	bcm2835_spi_setDataMode(BCM2835_SPI_MODE0);                  //spi mode 0
+	bcm2835_spi_begin();                                    	//Start spi interface, set spi pin for the reuse function
+	bcm2835_spi_setBitOrder(BCM2835_SPI_BIT_ORDER_MSBFIRST);	//High first transmission
+	bcm2835_spi_setDataMode(BCM2835_SPI_MODE0);             	//spi mode 0
+
+	/*SPI clock reference link: http://www.airspayce.com/mikem/bcm2835/group__constants.html#gaf2e0ca069b8caef24602a02e8a00884e*/
 	//bcm2835_spi_setClockDivider(BCM2835_SPI_CLOCK_DIVIDER_16);   //For RPi3/3B/3B+
 	bcm2835_spi_setClockDivider(BCM2835_SPI_CLOCK_DIVIDER_32);   //For RPi 4
-	/* SPI clock reference link：*/
-	/*http://www.airspayce.com/mikem/bcm2835/group__constants.html#gaf2e0ca069b8caef24602a02e8a00884e*/
 
     //GPIO Config
 	DEV_GPIO_Init();
+
 #elif USE_WIRINGPI_LIB
-	//if(wiringPiSetup() < 0)//use wiringpi Pin number table
-	if(wiringPiSetupGpio() < 0) { //use BCM2835 Pin number table
+	//if(wiringPiSetup() < 0)	//use wiringpi Pin number table
+	if(wiringPiSetupGpio() < 0) //use BCM2835 Pin number table
+	{
 		printf("set wiringPi lib failed	!!! \r\n");
 		return 1;
-	} else {
+	}
+	else
+	{
 		printf("set wiringPi lib success !!! \r\n");
 	}
 
@@ -276,12 +255,14 @@ UBYTE DEV_Module_Init(void)
 	DEV_GPIO_Init();
 	wiringPiSPISetup(0,10000000);
 	// wiringPiSPISetupMode(0, 32000000, 0);
+
 #elif  LGPIO
     char buffer[NUM_MAXBUF];
     FILE *fp;
 
     fp = popen("cat /proc/cpuinfo | grep 'Raspberry Pi 5'", "r");
-    if (fp == NULL) {
+    if (fp == NULL)
+	{
         Debug("It is not possible to determine the model of the Raspberry PI\n");
         return -1;
     }
@@ -304,8 +285,10 @@ UBYTE DEV_Module_Init(void)
             return -1;
         }
     }
+
     SPI_Handle = lgSpiOpen(0, 0, 12500000, 0);
     DEV_GPIO_Init();
+
 #elif GPIOD
 	printf("Write and read /dev/spidev0.0 \r\n");
     GPIOD_Export();
@@ -319,12 +302,6 @@ UBYTE DEV_Module_Init(void)
 }
 
 
-
-/******************************************************************************
-function:	Module exits, closes SPI and BCM2835 library
-parameter:
-Info:
-******************************************************************************/
 void DEV_Module_Exit(void)
 {
 #ifdef BCM
