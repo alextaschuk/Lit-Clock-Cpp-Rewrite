@@ -83,7 +83,7 @@ int Writer::MaxAscender(const std::string& line)
             i += numBytes;
 
             BoundingBox glyphBox;
-            stbtt_GetCodepointBitmapBox(&pen.font, codepoint, pen.fontScale, pen.fontScale, &glyphBox.topLeftX, &glyphBox.topLeftY, &glyphBox.bottomRightX, &glyphBox.bottomRightY);
+            stbtt_GetCodepointBitmapBox(pen.font, codepoint, pen.fontScale, pen.fontScale, &glyphBox.topLeftX, &glyphBox.topLeftY, &glyphBox.bottomRightX, &glyphBox.bottomRightY);
             maxHeight = std::min(maxHeight, glyphBox.topLeftY);
         }
     }
@@ -111,7 +111,7 @@ float Writer::GetLineWidth(Pen& pen, const std::string& line)
         if (character.empty())
             continue;
 
-        lineWidth += getAdvanceWidth(codepoint, pen.font, pen.fontScale);
+        lineWidth += getAdvanceWidth(codepoint, *pen.font, pen.fontScale);
     }
     return lineWidth;
 }
@@ -123,7 +123,7 @@ void Writer::ResizeCreditBbox(const std::string& wrappedLines)
     int linesHeight = 0, longestLineWidth = 0;
     for (const std::string& line : split(wrappedLines, '\n'))
     {
-        linesHeight += GetLineHeight(pen.font, pen.fontScale);
+        linesHeight += GetLineHeight(*pen.font, pen.fontScale);
         longestLineWidthF = std::max(longestLineWidthF, GetLineWidth(pen, line));
     }
     
@@ -155,16 +155,16 @@ std::string Writer::FormatChar(Pen& pen, std::string character)
     const bool timeActive = GetDelimiter(DelimiterType::Time).count % 2 == 1;
 
     if (italicActive) {
-        pen.font = boldActive || timeActive ? fonts.italicBold : fonts.italic;
+        pen.font = boldActive || timeActive ? &fonts.italicBold : &fonts.italic;
         pen.color = timeActive || textType == CREDITS ? TIME_COLOR : QUOTE_COLOR;
     } else if (boldActive) {
-        pen.font = fonts.bold;
+        pen.font = &fonts.bold;
         pen.color = timeActive ? TIME_COLOR : QUOTE_COLOR;
     } else if (timeActive) {
-        pen.font = fonts.bold;
+        pen.font = &fonts.bold;
         pen.color = TIME_COLOR;
     } else {
-        pen.font = fonts.regular;
+        pen.font = &fonts.regular;
         pen.color = (textType == CREDITS) ? TIME_COLOR : QUOTE_COLOR;
     }
     
@@ -196,12 +196,12 @@ void Writer::FormatWord(Pen& pen, std::string word, std::string& lines, const in
     {
         pen.x = bbox.topLeftX;
         for (size_t i = 0; i < newlineCount; ++i) 
-            pen.y += GetLineHeight(pen.font, pen.fontScale);
+            pen.y += GetLineHeight(*pen.font, pen.fontScale);
     }
     
     if (pen.x + wordLength > bbox.bottomRightX) {
         pen.x = bbox.topLeftX;
-        pen.y += GetLineHeight(pen.font, pen.fontScale);
+        pen.y += GetLineHeight(*pen.font, pen.fontScale);
         lines += eolDelim + word;
     } else
         lines += (!lines.empty()) ? " " + word : word;
@@ -227,12 +227,12 @@ std::string Writer::WrapText(Pen& pen)
         }
 
         if (i != words.size() - 1) // Add the length of a space after each word (except for the last)
-            currWordLength += getAdvanceWidth(' ', pen.font, pen.fontScale);
+            currWordLength += getAdvanceWidth(' ', *pen.font, pen.fontScale);
 
         FormatWord(pen, currWord, wrapped_lines, currWordLength);
         pen.x += currWordLength;
 
-        int lineHeight = GetLineHeight(pen.font, pen.fontScale);
+        int lineHeight = GetLineHeight(*pen.font, pen.fontScale);
         if (pen.y + lineHeight > bbox.bottomRightY)
         { // Current wrapping writes past text's bbox. Need to reduce font size.
             pen.x = bbox.topLeftX;
@@ -250,7 +250,7 @@ float Writer::FindOptimalPixelHeight(std::string& wrappedLines)
     float min = MIN_PIXEL_HEIGHT, max = MAX_PIXEL_HEIGHT;
     float optimalPixelHeight = 0.0f;
     Pen tempPen = this->pen;
-    tempPen.font = fonts.regular;
+    tempPen.font = &fonts.regular;
 
     // Binary search to find the most optimal font scale.
     while (min <= max)
@@ -300,7 +300,7 @@ void Writer::DrawWord(std::vector<unsigned char>& image, std::string word, bool 
         //  glyphBox.bottomRightY = 0   // ink ends right at the baseline (for
         //  something like 'j' this would be negative.)
         BoundingBox glyphBox;
-        stbtt_GetCodepointBitmapBox(&pen.font, codepoint, pen.fontScale, pen.fontScale, &glyphBox.topLeftX, &glyphBox.topLeftY, &glyphBox.bottomRightX, &glyphBox.bottomRightY); // rasterize glyph c
+        stbtt_GetCodepointBitmapBox(pen.font, codepoint, pen.fontScale, pen.fontScale, &glyphBox.topLeftX, &glyphBox.topLeftY, &glyphBox.bottomRightX, &glyphBox.bottomRightY); // rasterize glyph c
 
         int drawX = pen.x + glyphBox.topLeftX; // (drawX, drawY) is the coordinate on the image where the top-left of the glyph's bbox should be placed.
         int drawY = pen.y + glyphBox.topLeftY;
@@ -325,7 +325,7 @@ void Writer::DrawWord(std::vector<unsigned char>& image, std::string word, bool 
         int glyphWidth = glyphBox.bottomRightX - glyphBox.topLeftX;
         int glyphHeight = glyphBox.bottomRightY - glyphBox.topLeftY;
         std::vector<unsigned char> glyphBuf(glyphWidth * glyphHeight, 0);
-        stbtt_MakeCodepointBitmap(&pen.font, glyphBuf.data(), glyphWidth, glyphHeight, glyphWidth, pen.fontScale, pen.fontScale, codepoint);
+        stbtt_MakeCodepointBitmap(pen.font, glyphBuf.data(), glyphWidth, glyphHeight, glyphWidth, pen.fontScale, pen.fontScale, codepoint);
 
         // Clip the glyph to its bbox
         const int colStart = std::max(0, bbox.topLeftX - drawX);
@@ -353,17 +353,17 @@ void Writer::DrawWord(std::vector<unsigned char>& image, std::string word, bool 
             }
         }
 
-        pen.x += getAdvanceWidth(codepoint, pen.font, pen.fontScale);
+        pen.x += getAdvanceWidth(codepoint, *pen.font, pen.fontScale);
     }
         
     if (!isLast) // Add the length of a space after each word (except for the last)
-        pen.x += getAdvanceWidth(' ', pen.font, pen.fontScale);
+        pen.x += getAdvanceWidth(' ', *pen.font, pen.fontScale);
 
     for (Delimiter &delim : charDelimiters)
     { // Reset delimiters whose wrapping is complete.
         if (delim.count == 2) {
             delim.count = 0;
-            pen.font = fonts.regular;
+            pen.font = &fonts.regular;
         }
     }
 }
@@ -406,7 +406,7 @@ void Writer::WriteInBBox(std::vector<unsigned char>& image, const Row& row)
             DrawWord(image, words[i], isLastWord);
         }
         
-        pen.y += GetLineHeight(pen.font, pen.fontScale) + lineHeight; // move to the next line and continue drawing
+        pen.y += GetLineHeight(*pen.font, pen.fontScale) + lineHeight; // move to the next line and continue drawing
     }
 
     ResetPen(bbox.topLeftX, bbox.topLeftY);
@@ -417,7 +417,7 @@ void Writer::WriteInBBox(std::vector<unsigned char>& image, const Row& row)
 std::vector<unsigned char> Writer::GenerateQuoteImage(const Row& row, const bool& includeCredits)
 {
     std::vector<unsigned char> image(SCREEN_WIDTH * SCREEN_HEIGHT, BG_COLOR);
-    pen.font = fonts.regular;
+    pen.font = &fonts.regular;
 
     // Leave some room around the screen so that text isn't written right up to its edges.
     const float SCALE_MULTIPLIER = 0.99f;
@@ -447,8 +447,5 @@ std::vector<unsigned char> Writer::GenerateQuoteImage(const Row& row, const bool
     bbox        = quoteBBox;
 
     WriteInBBox(image, row);
-    ResetPen(bbox.topLeftX, bbox.topLeftY);
-    ResetDelimCount();
-
     return image;
 }

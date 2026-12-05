@@ -70,7 +70,7 @@ enum TextType {
 // Stores information used to write a glyph on an image. It tracks the image's bounds, where on the image the glyph should be written, the
 // font used to write the glyph, the font's scale, and the color of the glyph.
 struct Pen {
-    stbtt_fontinfo font;
+    const stbtt_fontinfo* font = nullptr;
     float fontScale; // Value used to convert from font units to pixel units
     short int color = 128; // Grayscale value (0-255) to draw text with.
     int x = 0; // X coordinate of the pen's position on the image.
