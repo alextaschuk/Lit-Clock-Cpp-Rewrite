@@ -49,7 +49,7 @@ confirm_uninstall() {
 
     echo "This script will:"
     echo "  - Stop the clock and remove its startup services."
-    echo "  - Remove the auto-update cron job."
+    echo "  - Remove the auto-update cron job and its passwordless sudo restart permission."
     echo "  - Remove the GPIO library, IFF the clock's install script installed it."
     echo "  - Permanently delete $ROOT and everything in it."
     echo "*Note*: This action cannot be undone."
@@ -81,7 +81,7 @@ delete_clock_dir() {
     cd / # don't delete the directory that the shell is in
 
     # The GPIO library is installed with sudo, which can leave files in extern/ that only
-    # root is able to delete. So if deleting as the user fails, it is retried with sudo.
+    # root is able to delete. If deleting as the user fails retry with sudo.
     if ! rm -rf -- "${ROOT:?}" 2>/dev/null; then
         sudo rm -rf -- "${ROOT:?}"
     fi
@@ -90,14 +90,12 @@ delete_clock_dir() {
 }
 
 
-# The uninstall process is run from a function so that bash has read this whole file before
-# the file is deleted along with the rest of the clock's folder.
 main() {
     check_uninstall_environment
 
-    echo "┌──────────────────────────────┐"
-    echo "│Literary Quote Clock Uninstall│"
-    echo "└──────────────────────────────┘"
+    echo "┌────────────────────────────────┐"
+    echo "│ Literary Quote Clock Uninstall │"
+    echo "└────────────────────────────────┘"
 
     confirm_uninstall
 
@@ -105,8 +103,9 @@ main() {
     # is deleted, so that it can be run again.
     uninstall_systemd_services  # services.sh
     remove_clock_cron_job       # cron.sh
+    remove_passwordless_reboot  # cron.sh
     uninstall_dependencies      # dependencies.sh
-    delete_clock_dir
+    delete_clock_dir            # uninstall_clock.sh
 
     echo ""
     echo "Clock uninstall complete. To reinstall, visit https://github.com/alextaschuk/Lit-Clock-Cpp-Rewrite."

@@ -6,7 +6,7 @@
 # up-to-date version of the quotes CSV file lives,
 # the hash of the most recent CSV on the Python
 # Clock's repo is compared against the its last
-# recorded hash on the Pi. If the hashes don't
+# recorded hash on the RPi. If the hashes don't
 # match (changes have been pushed to the CSV since
 # the last check), download the CSV and overwrite the
 # current local version, then update the file to
@@ -28,13 +28,17 @@ echo -e "\n\n$(date): Begin clock's update script."
 
 
 ##################################################
-# Attempt to restart the Pi after downloading an
+# Attempt to restart the RPi after downloading an
 # update.
 ##################################################
 restart_pi() {
-    log 1 "Update complete. Restarting the Pi."
-    if ! sudo -n shutdown -r now; then
-        warn 1 "Update completed, but restart failed (passwordless sudo should be set up for shutdown)." >&2
+    log 1 "Update complete. Restarting the RPi."
+
+    # The path must match the one in the sudoers rule that install_clock.sh creates.
+    local shutdown_cmd
+
+    if ! shutdown_cmd="$(shutdown_path)" || ! sudo -n "$shutdown_cmd" -r now; then
+        warn 1 "Update completed, but restart failed: sudo needs a password for shutdown (the rule in $REBOOT_SUDOERS_FILE is missing). Restart the RPi manually to use the update." >&2
         return 1
     fi
 }

@@ -87,6 +87,8 @@ install_systemd_services() {
     echo "Enabling boot-time startup for the clock and starting the clock..."
     install_build_service
     install_clock_service
+    echo "Boot-time startup enabled."
+    echo "The clock's logs can be viewed with: journalctl -e -u CPP_clock.service"
 }
 
 
