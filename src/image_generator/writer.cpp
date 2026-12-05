@@ -8,8 +8,8 @@
 #include <vector>
 
 #define STB_TRUETYPE_IMPLEMENTATION
-#include "stb/stb_truetype.h"
 #define STB_IMAGE_WRITE_IMPLEMENTATION
+#include "stb/stb_truetype.h"
 #include "stb/stb_image_write.h"
 #include "spdlog/spdlog.h"
 
@@ -240,13 +240,15 @@ void Writer::DrawWord(std::vector<unsigned char>& image, std::string word, bool 
         if (currCharacter.empty())
             continue;
         
-        // We get a bbox around a glyph's rendered ink, relative to the its origin (which is the pen's x and y coord).
-        // pen.x/pen.y track where the cursor is on the image. Specifically, pen.y tracks where the glyph's baseline is on the image.
-        // Example for glyph 'A':
+        // We get a bbox around a glyph's rendered ink, relative to the its origin
+        // (which is the pen's x and y coord). pen.x/pen.y track where the cursor is
+        // on the image. Specifically, pen.y tracks where the glyph's baseline is on
+        // the image. Example for glyph 'A':
         //  glyphBox.topLeftX  = 1      // ink starts 1px right of the origin
         //  glyphBox.topLeftY  = -18    // ink starts 18px above the baseline
         //  glyphBox.bottomRightX = 15
-        //  glyphBox.bottomRightY = 0   // ink ends right at the baseline (for something like 'j' this would be negative.)
+        //  glyphBox.bottomRightY = 0   // ink ends right at the baseline (for
+        //  something like 'j' this would be negative.)
         BoundingBox glyphBox;
         stbtt_GetCodepointBitmapBox(&pen.font, codepoint, pen.fontScale, pen.fontScale, &glyphBox.topLeftX, &glyphBox.topLeftY, &glyphBox.bottomRightX, &glyphBox.bottomRightY); // rasterize glyph c
 
@@ -274,32 +276,30 @@ void Writer::DrawWord(std::vector<unsigned char>& image, std::string word, bool 
         int glyphHeight = glyphBox.bottomRightY - glyphBox.topLeftY;
         std::vector<unsigned char> glyphBuf(glyphWidth * glyphHeight, 0);
         stbtt_MakeCodepointBitmap(&pen.font, glyphBuf.data(), glyphWidth, glyphHeight, glyphWidth, pen.fontScale, pen.fontScale, codepoint);
-            
-        for (int row = 0; row < glyphHeight; ++row)
-        {
-            for (int col = 0; col < glyphWidth; ++col)
-            {
-                int destX = drawX + col; // The rasterized glyph's x coordinate of the current pixel
-                int destY = drawY + row; // The rasterized glyph's y coordinate of the current pixel
 
-                // make sure the pixel fits
-                if (destX >= bbox.topLeftX && destX < bbox.bottomRightX && destY >= bbox.topLeftY && destY < bbox.bottomRightY)
-                {
-                    unsigned char glyphPixel = glyphBuf[row * glyphWidth + col]; // foreground pixel
-                    if (glyphPixel > 0) // only want non-background pixels
-                    {
-                        // use linear interpolation between two colors, weighted by an alpha value to determine the pixel's color.
-                        // Alpha compositing is generally: result = foreground * alpha + background * (1 - alpha)
-                        // alpha is usually normalized to [0, 1] but we are using 8-bit space here (reduced to 4-bit when the image is
-                        // displayed to an EPD), so we use a range of [0, 255] instead. 
-                        // glyphPixel (0-255) plays the role of alpha * 255.
-                        // (255 - glyphPixel) plays the role of (1 - alpha * 255)
-                        // dividing the sum by 255 at the end normalizes it to [0, 255].
-                        int pixelIdx = destY * SCREEN_WIDTH + destX; // this converts the 2D coords of the pixel into a 1D array index
-                        int backgroundPixel = image[pixelIdx];
-                        image[pixelIdx] = (pen.color * glyphPixel + backgroundPixel * (255 - glyphPixel)) / 255;
-                    }
-                }
+        // Clip the glyph to its bbox
+        const int colStart = std::max(0, bbox.topLeftX - drawX);
+        const int colEnd   = std::min(glyphWidth, bbox.bottomRightX - drawX);
+        const int rowStart = std::max(0, bbox.topLeftY - drawY);
+        const int rowEnd   = std::min(glyphHeight, bbox.bottomRightY - drawY);
+        const int color    = pen.color;
+
+        for (int row = rowStart; row < rowEnd; ++row)
+        {
+            const unsigned char* glyphRow = glyphBuf.data() + row * glyphWidth; // this row of the glyph
+            unsigned char* imageRow = image.data() + (drawY + row) * SCREEN_WIDTH + drawX; // where `glyphRow` lands on the image
+
+            for (int col = colStart; col < colEnd; ++col)
+            {
+                // use linear interpolation between two colors, weighted by an alpha value to determine the pixel's color.
+                // Alpha compositing is generally: result = foreground * alpha + background * (1 - alpha)
+                // alpha is usually normalized to [0, 1] but we are using 8-bit space here (reduced to 4-bit when the image is
+                // displayed to an EPD), so we use a range of [0, 255] instead. 
+                // glyphPixel (0-255) plays the role of alpha * 255.
+                // (255 - glyphPixel) plays the role of (1 - alpha) * 255
+                // dividing the sum by 255 at the end normalizes it to [0, 255].
+                const int glyphPixel = glyphRow[col];
+                imageRow[col] = static_cast<unsigned char>((color * glyphPixel + imageRow[col] * (255 - glyphPixel)) / 255);
             }
         }
 
@@ -343,9 +343,9 @@ void Writer::WriteInBBox(std::vector<unsigned char>& image, const Row& row)
     ResetPen(bbox.topLeftX, bbox.topLeftY); // move the pen to its starting position.
     ResetDelimCount();
 
+    int lineHeight = MaxAscender(wrappedLines);
     for (const std::string& line : split(wrappedLines, '\n'))
     {
-        int lineHeight = MaxAscender(line);
         pen.x = bbox.topLeftX;
         pen.y -= lineHeight;
         std::vector<std::string> words = split(line, ' ');
@@ -370,7 +370,7 @@ std::vector<unsigned char> Writer::GenerateQuoteImage(const Row& row, const bool
     pen.font = fonts.regular;
 
     // Leave some room around the screen so that text isn't written right up to its edges.
-    const float SCALE_MULTIPLIER = 0.99f; // to constrain bboxes to make sure text fits
+    const float SCALE_MULTIPLIER = 0.99f;
     BoundingBox quoteBBox;
     quoteBBox.topLeftX      =  static_cast<int>(std::floor(SCREEN_WIDTH - SCREEN_WIDTH * SCALE_MULTIPLIER));
     quoteBBox.topLeftY      = static_cast<int>(std::floor(SCREEN_HEIGHT - SCREEN_HEIGHT * SCALE_MULTIPLIER));
