@@ -26,8 +26,7 @@ extern "C" {
 class Horologium
 {
     public:
-        Horologium()
-        {
+        Horologium() {
             if (DEV_Module_Init()!= 0) {
                 spdlog::critical("Error: Failed to initialize the BCM2835 hardware module.");
                 std::exit(1);
@@ -50,25 +49,15 @@ class Horologium
             } else {
                 spdlog::info("Cached {0:d} quotes.", numCachedQuotes);
             }
-
-            try {
-                writer.InitFont(projectPath("/share/fonts/Bookerly.ttf"), writer.fonts.regularBuf, writer.fonts.regular);
-                writer.InitFont(projectPath("/share/fonts/Bookerly-Italic.ttf"), writer.fonts.italicBuf, writer.fonts.italic);
-                writer.InitFont(projectPath("/share/fonts/Bookerly-Bold.ttf"), writer.fonts.boldBuf, writer.fonts.bold);
-                writer.InitFont(projectPath("/share/fonts/Bookerly-Bold-Italic.ttf"), writer.fonts.italicBoldBuf, writer.fonts.italicBold);
-            } catch (const std::runtime_error&) {
-                std::string errMsg = "Failed to initialize fonts. Exiting clock startup.";
-                ClearAndExit(errMsg, true);
-            }
         }
 
-        // What we use to render each image.
+        // What we use to render each quote.
         Writer writer;
 
-        // A cache for the quotes from a CSV file.
+        // A cache that contains a `Row` for each quote from a CSV file.
         std::vector<std::vector<Row>> quotes;
 
-        // Ring buffer containing the next `MAX_IMAGES_TO_BUFFER` number of images.
+        // Ring buffer containing the next `MAX_IMAGES_TO_BUFFER` number of rendered quotes.
         ImageBuffer buffer;
         
         // The minute of the quote most recently pushed onto the buffer.

@@ -14,19 +14,16 @@
 
 void Writer::SaveImages()
 {
-    try {
-        InitFont(projectPath("/share/fonts/Bookerly.ttf"), fonts.regularBuf, fonts.regular);
-        InitFont(projectPath("/share/fonts/Bookerly-Italic.ttf"), fonts.italicBuf, fonts.italic);
-        InitFont(projectPath("/share/fonts/Bookerly-Bold.ttf"), fonts.boldBuf, fonts.bold);
-        InitFont(projectPath("/share/fonts/Bookerly-Bold-Italic.ttf"), fonts.italicBoldBuf, fonts.italicBold);
-    } catch (const std::runtime_error&) {
-        spdlog::critical("Failed to initialize one or more fonts.");
-        return;
-    }
-
     std::ifstream quoteFile(projectPath(QUOTES_PATH));
     if (!quoteFile.is_open()) {
         spdlog::critical("Failed to open CSV file at {}.", QUOTES_PATH);
+        return;
+    }
+
+    try { // make an images/ directory if one doesn't exist yet
+        std::filesystem::create_directories(projectPath("images"));
+    } catch (const std::filesystem::filesystem_error& e) {
+        spdlog::critical("Failed to make an images/ directory. {}", e.what());
         return;
     }
     
@@ -37,29 +34,13 @@ void Writer::SaveImages()
     size_t lineNum = 1;
     Row row;
 
-
-    try { // make an images directory if one doesn't exist yet
-        std::filesystem::create_directories(projectPath("images"));
-    } catch (const std::filesystem::filesystem_error& e) {
-        spdlog::critical("Failed to make an images/ directory.");
-        return;
-    }
-
     while (std::getline(quoteFile, strRow))
-    { // TODO: function that returns a single row using rowNum for line #
+    {
         lineNum++;
-        std::vector<std::string> splitRow = split(strRow, '|');
-        if (splitRow.size() != 5) {
-            spdlog::warn("Row {} was skipped because it is missing a column.", lineNum);
+        if (serializeRow(strRow, lineNum, row)) {
+            spdlog::warn("Row {} was skipped because it is missing one or more columns.", lineNum);
             continue;
         }
-
-        row.lineNum     = lineNum;
-        row.time        = splitRow[0];
-        row.timestring  = splitRow[1];
-        row.quote       = splitRow[2];
-        row.title       = splitRow[3];
-        row.author      = splitRow[4];
 
         if (row.time == previousTime) {
             imgNum++;

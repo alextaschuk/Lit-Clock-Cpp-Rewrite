@@ -33,18 +33,10 @@ int Horologium::CacheQuotes()
     while (std::getline(quoteFile, line))
     {
         lineNum++;
-        std::vector<std::string> splitRow = split(line, '|');
-        if (splitRow.size() != 5){
-            spdlog::warn("Row {} was skipped because it is missing a column", lineNum);
+        if (writer.serializeRow(line, lineNum, currRow)) {
+            spdlog::warn("Row {} was skipped because it is missing one or more columns.", lineNum);
             continue;
         }
-
-        currRow.lineNum     = lineNum;
-        currRow.time        = splitRow[0];
-        currRow.timestring  = splitRow[1];
-        currRow.quote       = splitRow[2];
-        currRow.title       = splitRow[3];
-        currRow.author      = splitRow[4];
 
         int prevMin = std::stoi(prevTime.substr(3));
         int prevHour = std::stoi(prevTime.substr(0, 2));
@@ -93,14 +85,13 @@ std::vector<unsigned char> Horologium::ConvertTo4Bpp(const std::vector<unsigned 
     const int bytesPerRow = (Panel_Width + 1) / 2;
     std::vector<unsigned char> packed(bytesPerRow * Panel_Height, 0);
 
-    for (int row = 0; row < Panel_Height; ++row)
-    {
-        for (int col = 0; col < Panel_Width; ++col)
-        {
+    for (int row = 0; row < Panel_Height; ++row) {
+        for (int col = 0; col < Panel_Width; ++col) {
             const unsigned char pixel4bpp = image[row * Panel_Width + col] >> 4;
             const int outByteIdx = row * bytesPerRow + col / 2;
 
-            // The even pixel goes in the low nibble, and the odd pixel goes in the even nibble.
+            // The even pixel goes in the low nibble, and the odd pixel goes in the
+            // even nibble.
             // See https://www.waveshare.com/wiki/6inch_HD_e-Paper_HAT#About_bpp
             packed[outByteIdx] |= ((col & 1) == 0) ? pixel4bpp : pixel4bpp << 4;
         }

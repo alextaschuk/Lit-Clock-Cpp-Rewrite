@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -12,7 +13,7 @@
 #include "delimiter.hpp"
 #include "utils.hpp"
 
-// Stores a single row from the quotes CSV
+// Stores a single row from the quotes CSV.
 struct Row {
     std::string time = "";
     std::string timestring = "";
@@ -23,13 +24,14 @@ struct Row {
 };
 
 
-// Stores the (x,y) coordinate pairs of the top left and bottom right corners of a bounding box.
+// Defines a box to constrain where on an image a string of text may be written.
 struct BoundingBox {
     int topLeftX = 0;
     int topLeftY = 0;
     int bottomRightX = 0;
     int bottomRightY = 0;
 };
+
 
 // Stores all of the fonts that may be used and their raw byte buffers.
 struct Fonts {
@@ -50,6 +52,8 @@ struct Fonts {
     stbtt_fontinfo italicBold;
 
     // The font to write a quote's credits with. 
+    // Not used, but an available if a different font should be used for a quote's
+    // credits.
     std::vector<unsigned char> creditBuf;
     stbtt_fontinfo credit;
 };
@@ -77,8 +81,51 @@ struct Pen {
 
 class Writer {
   public:
+    Writer() {
+        try {
+            InitFont(projectPath("/share/fonts/Bookerly.ttf"), fonts.regularBuf, fonts.regular);
+            InitFont(projectPath("/share/fonts/Bookerly-Italic.ttf"), fonts.italicBuf, fonts.italic);
+            InitFont(projectPath("/share/fonts/Bookerly-Bold.ttf"), fonts.boldBuf, fonts.bold);
+            InitFont(projectPath("/share/fonts/Bookerly-Bold-Italic.ttf"), fonts.italicBoldBuf, fonts.italicBold);
+        } catch (const std::runtime_error& e) {
+            spdlog::critical("Failed to initialize a font: {}", e.what());
+            exit(0);
+        }
+    }
+
     BoundingBox bbox; // An area that the pen must write inside of.
     Fonts fonts; // Stores all fonts that could be used to write a quote or its credits.
+
+
+    // Serializes a row from the quotes CSV into a `Row`.
+    //
+    // Note: The function only validates that the row has 5 columns. It doesn't
+    // validate other things (e.g. if the timestring is in the quote).
+    //
+    // csvRow: A single row from the CSV.
+    // lineNum: The row's line number in the CSV. This is a separate parameter
+    // because the row doesn't store this.
+    // outRow: output parameter. The `Row` object to serialize `csvRow`'s data into.
+    //
+    // Returns 0 on success. Any number greater than 0 considered failure.
+    int serializeRow(const std::string &csvRow, const size_t& lineNum, Row outRow) {
+        std::vector<std::string> splitRow = split(csvRow, '|');
+
+        if (splitRow.size() != 5) {
+            spdlog::error("Couldn't serialize the row because it is missing one or more columns.");
+            return 1;
+        }
+
+        outRow.lineNum     = lineNum;
+        outRow.time        = splitRow[0];
+        outRow.timestring  = splitRow[1];
+        outRow.quote       = splitRow[2];
+        outRow.title       = splitRow[3];
+        outRow.author      = splitRow[4];
+
+        return 0;
+    }
+
 
     // Generate an image of a single quote.
     //
@@ -94,24 +141,6 @@ class Writer {
     //
     // Each row in the CSV is parsed to create an image of each quote.
     void SaveImages();
-
-
-    // Initalizes a stb font.
-    //
-    // fontPath: File path to a TrueType or OpenType file.
-    // outBuf: output parameter. A byte buffer of the font file. 
-    // outFont: output parameter. A font profile used for font-related tasks, such as drawing a glyph.
-    void InitFont(const std::string& fontPath, std::vector<unsigned char>& outBuf, stbtt_fontinfo& outFont) {
-        std::ifstream fontStream(fontPath, std::ios::binary); // read the entire font file into a buffer
-        if (!fontStream) {
-            throw std::runtime_error("Failed to open font file: " + fontPath);
-        }
-
-        outBuf = std::vector<unsigned char>(std::istreambuf_iterator<char>(fontStream), {});
-        if (!stbtt_InitFont(&outFont, outBuf.data(), 0)) {
-            throw std::runtime_error("stbtt_InitFont failed.");
-        }
-    }
     
   private:  
     Pen pen; // The pen to write the text with.
@@ -125,6 +154,25 @@ class Writer {
     Delimiter{DelimiterType::Time, CharacterDelimiters().TIMESTR},
     Delimiter{DelimiterType::EndOfLine, CharacterDelimiters().ENDOFLINE},
     };
+    
+    
+    // Initalizes a stb font.
+    //
+    // This function is used by `Writer`'s constructor to initialize all of the
+    // fonts that are used to render quotes.
+    //
+    // fontPath: File path to a TrueType or OpenType file.
+    // outBuf: output parameter. A byte buffer of the font file. 
+    // outFont: output parameter. A font profile used for font-related tasks, such as drawing a glyph.
+    void InitFont(const std::string& fontPath, std::vector<unsigned char>& outBuf, stbtt_fontinfo& outFont) {
+        std::ifstream fontStream(fontPath, std::ios::binary); // read the entire font file into a buffer
+        if (!fontStream)
+            throw std::runtime_error("Failed to open font file: " + fontPath);
+
+        outBuf = std::vector<unsigned char>(std::istreambuf_iterator<char>(fontStream), {});
+        if (!stbtt_InitFont(&outFont, outBuf.data(), 0))
+            throw std::runtime_error("stbtt_InitFont failed.");
+    }
 
 
     // Writes text inside the bounding box of an image.
