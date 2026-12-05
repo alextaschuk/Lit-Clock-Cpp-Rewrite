@@ -199,6 +199,7 @@ main() {
     configure_clock             # configure.sh
     install_quotes_csv          # quotes.sh
     create_clock_cron_job       # cron.sh
+    allow_passwordless_reboot   # cron.sh
     install_systemd_services    # services.sh
 
     echo ""

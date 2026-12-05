@@ -8,7 +8,6 @@
 
 extern "C" {
     #include "waveshare-IT8951/lib/e-Paper/EPD_IT8951.h"
-    #include "waveshare-IT8951/lib/GUI/GUI_Paint.h"
 }
 
 #include "spdlog/spdlog.h" // logger
@@ -63,29 +62,34 @@ class Horologium
             }
         }
 
+        // What we use to render each image.
         Writer writer;
 
-        ImageBuffer buffer; // Ring buffer containing the next `MAX_IMAGES_TO_BUFFER` number of images.
+        // A cache for the quotes from a CSV file.
+        std::vector<std::vector<Row>> quotes;
+
+        // Ring buffer containing the next `MAX_IMAGES_TO_BUFFER` number of images.
+        ImageBuffer buffer;
         
-        // The minute (hh:mm:00) of the quote most recently pushed onto the buffer.
+        // The minute of the quote most recently pushed onto the buffer.
         std::chrono::system_clock::time_point bufferedTime;
 
-        // true by default because EPD_IT8951_Init() leaves the controller running
+        // true by default, because EPD_IT8951_Init() leaves the controller running
         bool screenAwake = true;
 
         // When the screen was last put to sleep. WakeScreen() waits at least 5
         // seconds past this point before it wakes the display.
         std::chrono::steady_clock::time_point lastSleep{};
 
-        std::vector<std::vector<Row>> quotes; // A cache for the quotes from a CSV file.
-
-        std::mt19937 rng{std::random_device{}()}; // Used to select a random row for times with >1 possible quotes.
+        // Used to select a random row for times with >1 possible quotes.
+        std::mt19937 rng{std::random_device{}()};
 
         IT8951_Dev_Info Dev_Info = {0, 0}; // Contains info about the screen for Waveshare's drivers.
         UWORD Panel_Width;  // width of the screen, in pixels
         UWORD Panel_Height; // height of the screen, in pixels
         UDOUBLE Init_Target_Memory_Addr; // The memory address on the IT8951 controller's onboard memory where pixel data should be written before a display refresh.
 
+        ////////////////////////////////////////////////////////////
 
         // Refresh the screen with a new image.
         //

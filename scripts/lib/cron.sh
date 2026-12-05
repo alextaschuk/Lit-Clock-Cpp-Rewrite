@@ -33,6 +33,61 @@ create_clock_cron_job() {
 
 
 ##################################################
+# Let the user run `shutdown -r now` with sudo
+# and without a password, so that the update
+# script (which cron runs as the user) can restart
+# the Pi. Only that exact command is allowed.
+#
+# Should be called in install_clock.sh.
+##################################################
+allow_passwordless_reboot() {
+    echo ""
+    echo "Configuring passwordless sudo to allow the auto-update script to restart the RPi..."
+
+    local shutdown_cmd
+    if ! shutdown_cmd="$(shutdown_path)"; then
+        warn 0 "shutdown was not found, so the auto-update script won't be able to restart the RPi."
+        return 0
+    fi
+
+    local rule
+    rule="$(id -un) ALL=(root) NOPASSWD: $shutdown_cmd -r now"
+
+    local staged="$REBOOT_SUDOERS_FILE.new"
+    printf '%s\n' "$rule" | sudo tee "$staged" >/dev/null
+    sudo chown root:root "$staged"
+    sudo chmod 440 "$staged"
+
+    if ! sudo visudo -c -q -f "$staged"; then
+        sudo rm -f "$staged"
+        warn 0 "visudo rejected the rule ($rule), so the auto-update script won't be able to restart the RPi."
+        return 0
+    fi
+
+    sudo mv -f "$staged" "$REBOOT_SUDOERS_FILE"
+    echo "Passwordless sudo for RPi restart is enabled. The auto-update script can now restart the RPi. Rule: $REBOOT_SUDOERS_FILE"
+}
+
+
+##################################################
+# Remove the rule that lets the user restart the
+# RPi without a password.
+#
+# /etc/sudoers.d usually can't be read by the
+# user, so the file is removed with sudo without
+# checking whether it exists first.
+#
+# Should be called in uninstall_clock.sh.
+##################################################
+remove_passwordless_reboot() {
+    echo ""
+    echo "Removing the auto-update script's permission to restart the RPi..."
+    sudo rm -f "$REBOOT_SUDOERS_FILE" "$REBOOT_SUDOERS_FILE.new"
+    echo "Removed $REBOOT_SUDOERS_FILE."
+}
+
+
+##################################################
 # Remove the auto-update cron job from the user's
 # cron table.
 #

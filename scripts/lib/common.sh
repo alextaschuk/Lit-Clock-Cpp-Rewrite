@@ -25,6 +25,9 @@ SYNC_TIME_SCRIPT="$SCRIPTS_DIR/lib/wait_sync_time.sh"
 # Other files
 CLOCK_BINARY="$BUILD_DIR/clock"
 
+# Lets the auto-update cron job restart the Pi without a password (see cron.sh).
+REBOOT_SUDOERS_FILE="/etc/sudoers.d/lit-clock-reboot"
+
 # The Python Clock's remote repo (quotes CSV lives here)
 PY_REPO="alextaschuk/Literary-Quote-Clock"
 BRANCH="main"
@@ -32,8 +35,25 @@ FILE="quotes.csv"
 QUOTE_URL="https://raw.githubusercontent.com/$PY_REPO/$BRANCH/$FILE"
 SHA_FILE="$SHARE_DIR/$FILE.sha" # hash of the most recent CSV version that was downloaded
 
+#####################
+# Project Functions #
+#####################
 
-# Project Functions
+##################################################
+# Print the path to the shutdown command.
+##################################################
+shutdown_path() {
+    local path
+    for path in /usr/sbin/shutdown /sbin/shutdown; do
+        if [[ -x "$path" ]]; then
+            printf '%s\n' "$path"
+            return 0
+        fi
+    done
+    return 1
+}
+
+
 ##################################################
 # Verify that all tools required to install and
 # run the clock are present on the system.
