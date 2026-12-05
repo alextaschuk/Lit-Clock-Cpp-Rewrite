@@ -298,15 +298,16 @@ class Writer {
     }
     
 
-    // Finds the vertical extent of the tallest glyph's ascender in a line of text, measured as pixels above the baseline.
+    // Measures how far the tallest glyph in some text reaches above its baseline,
+    // in pixels.
     //
-    // Rasterizes each character in the line, tracking the smallest top-left Y offset seen (glyphs are measured relative to
-    // their baseline, so an offset of -n pixels means n pixels above the baseline).
+    // Only glyphs that `Writer::DrawWord()` draws are measured, each in the font
+    // it's drawn in (delimiters, spaces, and newlines are skipped).
     //
-    // line: A single line of text, with no newline characters.
+    // text: The text to measure. It can span several lines (e.g. the output of `WrapText()`).
     //
-    // Returns the top-left Y coordinate of the tallest (most negative) glyph box, or 0 if the line is empty.
-    int MaxAscender(const std::string& line);
+    // Returns the height of the tallest glyph's ink above its baseline, or 0 if no glyph has ink above its baseline.
+    int GetInkAscent(const std::string& text);
 
 
     // Calculates a font's recommended distance between two lines of text (the vertical distance from one line's baseline to

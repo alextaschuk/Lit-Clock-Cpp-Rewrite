@@ -68,27 +68,33 @@ int Writer::SerializeRow(const std::string& csvRow, const size_t& lineNum, Row& 
 }
 
 
-int Writer::MaxAscender(const std::string& line)
+int Writer::GetInkAscent(const std::string& text)
 {
-    if (line.size() == 0)
-        return 0;
+    Pen measuringPen = pen;
+    ResetDelimCount();
 
-    int maxHeight = 0;
-    for (const std::string& word : split(line, ' '))
+    int ascent = 0;
+    for (size_t i = 0; i < text.size(); )
     {
-        for (size_t i = 0; i < word.size(); )
-        {
-            int numBytes;
-            int codepoint = decodeUTF8(word, i, numBytes);
-            i += numBytes;
+        int numBytes;
+        int codepoint = decodeUTF8(text, i, numBytes);
+        std::string currChar = text.substr(i, numBytes);
+        i += numBytes;
 
-            BoundingBox glyphBox;
-            stbtt_GetCodepointBitmapBox(pen.font, codepoint, pen.fontScale, pen.fontScale, &glyphBox.topLeftX, &glyphBox.topLeftY, &glyphBox.bottomRightX, &glyphBox.bottomRightY);
-            maxHeight = std::min(maxHeight, glyphBox.topLeftY);
-        }
+        // Text is split into lines and words before it's drawn, so spaces and newlines never reach FormatChar().
+        if (currChar == " " || currChar == CharacterDelimiters().ENDOFLINE)
+            continue;
+
+        if (FormatChar(measuringPen, currChar).empty())
+            continue; // a delimiter or escape character, which isn't drawn
+
+        BoundingBox glyphBox;
+        stbtt_GetCodepointBitmapBox(measuringPen.font, codepoint, measuringPen.fontScale, measuringPen.fontScale, &glyphBox.topLeftX, &glyphBox.topLeftY, &glyphBox.bottomRightX, &glyphBox.bottomRightY);
+        ascent = std::max(ascent, -glyphBox.topLeftY); // topLeftY is -n when the ink starts n px above the baseline
     }
 
-    return maxHeight;
+    ResetDelimCount();
+    return ascent;
 }
 
 
@@ -421,11 +427,10 @@ void Writer::WriteInBBox(std::vector<unsigned char>& image, const Row& row)
     ResetPen(bbox.topLeftX, bbox.topLeftY); // move the pen to its starting position.
     ResetDelimCount();
 
-    int lineHeight = MaxAscender(wrappedLines);
+    pen.y += GetInkAscent(wrappedLines);
     for (const std::string& line : split(wrappedLines, '\n'))
     {
         pen.x = bbox.topLeftX;
-        pen.y -= lineHeight;
         std::vector<std::string> words = split(line, ' ');
 
         for (size_t i = 0; i < words.size(); ++i)
@@ -434,7 +439,7 @@ void Writer::WriteInBBox(std::vector<unsigned char>& image, const Row& row)
             DrawWord(image, words[i], isLastWord);
         }
         
-        pen.y += GetLineHeight(*pen.font, pen.fontScale) + lineHeight; // move to the next line and continue drawing
+        pen.y += GetLineHeight(*pen.font, pen.fontScale); // move to the next line and continue drawing
     }
 
     ResetPen(bbox.topLeftX, bbox.topLeftY);
