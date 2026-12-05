@@ -24,8 +24,7 @@ int Horologium::CacheQuotes()
     std::string line;
     std::getline(quoteFile, line); // skip the header row
 
-    std::string prevTime = "00:00";
-    std::vector<Row> minRows = {}; // all rows for a given minute
+    quotes.assign(24 * 60, {}); // quotes are indexed by (hour * 60 + minute)
     Row currRow;
     size_t lineNum = 1;
     size_t numCached = 0;
@@ -33,33 +32,22 @@ int Horologium::CacheQuotes()
     while (std::getline(quoteFile, line))
     {
         lineNum++;
-        if (writer.serializeRow(line, lineNum, currRow)) {
-            spdlog::warn("Row {} was skipped because it is missing one or more columns.", lineNum);
+        if (Writer::SerializeRow(line, lineNum, currRow) != 0)
             continue;
-        }
-
-        int prevMin = std::stoi(prevTime.substr(3));
-        int prevHour = std::stoi(prevTime.substr(0, 2));
-        int rowMin = std::stoi(currRow.time.substr(3));
-        int rowHour = std::stoi(currRow.time.substr(0, 2));
-
-        if(rowMin - 1 == prevMin)
-        { /* Roll over to the next minute */
-            quotes.push_back(minRows);
-            minRows.clear();
-            prevTime = prevTime.substr(0, 2) + ":" + currRow.time.substr(3);
-        }
-        else if (rowHour - 1 == prevHour)
-        { /* Roll over to the next hour */
-            quotes.push_back(minRows);
-            minRows.clear();
-            prevTime = currRow.time.substr(0, 2) + ":00";
-        }
-        minRows.push_back(currRow);
+        quotes[currRow.hour * 60 + currRow.minute].push_back(currRow);
         numCached++;
     }
-    
-    quotes.push_back(minRows);
+
+    // GetImage() picks one of a minute's rows, so every minute needs at least one.
+    bool missingMinute = false;
+    for (size_t i = 0; i < quotes.size(); i++) {
+        if (quotes[i].empty()) {
+            spdlog::critical("The quotes CSV has no usable row for {:02}:{:02}.", i / 60, i % 60);
+            missingMinute = true;
+        }
+    }
+    if (missingMinute)
+        return -2;
     return static_cast<int>(numCached);
 }
 

@@ -21,7 +21,7 @@ extern "C" {
 // This class contains all logic to ensure that the correct quote is
 // displayed at each minute and information about the EPD that is necessary for
 // Waveshare's libraries to display images. It is used in clock.cpp's main()
-// function to continuously update the screen once every minute with a new
+// function to continuously refresh the screen once every minute with a new
 // quote.
 class Horologium
 {
@@ -43,8 +43,11 @@ class Horologium
             spdlog::info("Waveshare EPD initialized.");
 
             int numCachedQuotes = CacheQuotes();
-            if ( numCachedQuotes == -1) {
+            if (numCachedQuotes == -1) {
                 std::string errMsg = "Failed to open CSV file containing clock's quotes. Exiting clock startup.";
+                ClearAndExit(errMsg, true);
+            } else if (numCachedQuotes == -2) {
+                std::string errMsg = "The quotes CSV is missing one or more minutes (see above). Exiting clock startup.";
                 ClearAndExit(errMsg, true);
             } else {
                 spdlog::info("Cached {0:d} quotes.", numCachedQuotes);
@@ -96,12 +99,15 @@ class Horologium
         void SleepScreen();
         
 
-        // Parses the CSV of quotes and store them in a vector.
+        // Parses the CSV of quotes and stores them in `Horologium::quotes`, grouped by
+        // minute.
         //
-        // This function assumes that all quotes are in order and
-        // that none are missing.
+        // The rows don't need to be in order, but every minute of the day needs at
+        // least one valid row. Invalid rows are skipped (see
+        // `Writer::SerializeRow()`).
         //
-        // Returns the number of cached quotes, or -1 on failure.
+        // Returns the number of cached quotes, -1 if the CSV file cannot be opened,
+        // or -2 if any minute has 0 valid rows.
         int CacheQuotes();
 
         

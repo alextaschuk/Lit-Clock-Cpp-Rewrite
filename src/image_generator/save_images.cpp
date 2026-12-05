@@ -28,7 +28,7 @@ void Writer::SaveImages()
     }
     
     int imgNum = -1; // appended to the end of an image file
-    std::string previousTime = "00:00";
+    int prevTotal = -1; // the previous row's time as the number of minutes since 00:00
     std::string strRow;
     std::getline(quoteFile, strRow); // skip the header row
     size_t lineNum = 1;
@@ -37,46 +37,27 @@ void Writer::SaveImages()
     while (std::getline(quoteFile, strRow))
     {
         lineNum++;
-        if (serializeRow(strRow, lineNum, row)) {
-            spdlog::warn("Row {} was skipped because it is missing one or more columns.", lineNum);
+        if (SerializeRow(strRow, lineNum, row) != 0)
             continue;
-        }
 
-        if (row.time == previousTime) {
+        int currTotal = row.hour * 60 + row.minute;
+        if (currTotal == prevTotal)
             imgNum++;
-        } else {
-            std::string currTime = row.time;
-            try {
-                // track number of minutes since 00:00. The current row's time may be at most 1 minute greater than the previous row.
-                int prevTotal = std::stoi(previousTime.substr(0, 2)) * 60 + std::stoi(previousTime.substr(3));
-                int currTotal = std::stoi(currTime.substr(0, 2)) * 60 + std::stoi(currTime.substr(3));
-                int expectedTotal = (prevTotal + 1) % 1440;
+        else {
+            int expectedTotal = (prevTotal + 1) % 1440;
+            if (currTotal != expectedTotal) {
+                std::string expectedTime = std::format("{:02}:{:02}", expectedTotal / 60, expectedTotal % 60);
+                spdlog::warn("Row {}'s time is out-of-order (expected a quote for {}, got {}).", lineNum, expectedTime, row.time);
+            }
 
-                if (currTotal != expectedTotal) {
-                    std::string expectedTime = std::format("{:02}:{:02}", expectedTotal / 60, expectedTotal % 60);
-                    spdlog::warn("Row {}'s time is out-of-order (expected a quote for {}, got {}).", lineNum, expectedTime, currTime);
-                }
-
-                imgNum = 0;
-                previousTime = currTime;
-            }
-            catch (const std::invalid_argument&) {
-                spdlog::warn("previous time \"{}\" or current time \"{}\" doesn't have a valid minute", previousTime, currTime);
-                continue;
-            }
-            catch (const std::out_of_range&) {
-                spdlog::warn("previous time \"{}\" or current time \"{}\" has a minute too large for an int", previousTime, currTime);
-                continue;
-            }
+            imgNum = 0;
+            prevTotal = currTotal;
         }
 
-        std::string time = row.time;
-        time = time.replace(2, 1, "");
-        std::string filename = std::format("{}_{}.{}", time, std::to_string(imgNum), IMAGE_FORMAT); // e.g. 1357_2.png for 13:57's 3rd quote
+        std::string filename = std::format("{:02}{:02}_{}.{}", row.hour, row.minute, imgNum, IMAGE_FORMAT); // e.g. 1357_2.png for 13:57's 3rd quote
         std::string filepath = projectPath(IMAGE_PATH + filename);
 
         std::vector<unsigned char> imgOut = GenerateQuoteImage(row, INCLUDE_CREDITS);
-        
         if (IMAGE_FORMAT == "bmp")
             stbi_write_bmp(filepath.c_str(), SCREEN_WIDTH, SCREEN_HEIGHT, 1, imgOut.data());
         else if (IMAGE_FORMAT == "png")

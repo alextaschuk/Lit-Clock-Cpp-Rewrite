@@ -13,7 +13,7 @@
 #include "delimiter.hpp"
 #include "utils.hpp"
 
-// Stores a single row from the quotes CSV.
+// Stores a single row from the quotes CSV and information about the row.
 struct Row {
     std::string time = "";
     std::string timestring = "";
@@ -21,6 +21,8 @@ struct Row {
     std::string title = "";
     std::string author = "";
     size_t lineNum = 0; // line in the CSV that the row was read from
+    int hour = 0;       // `Row::time`'s hour (0-23)
+    int minute = 0;     // `Row::time`'s minute (0-59)
 };
 
 
@@ -97,37 +99,27 @@ class Writer {
     Fonts fonts; // Stores all fonts that could be used to write a quote or its credits.
 
 
-    // Serializes a row from the quotes CSV into a `Row`.
+    // Validates and serializes a row from the quotes CSV into a `Row`.
     //
-    // Note: The function only validates that the row has 5 columns. It doesn't
-    // validate other things (e.g. if the timestring is in the quote).
+    // A row is valid iff it has exactly 5 columns, the value in its time column is
+    // in the correct 24-hour HH:MM format, it has a non-empty string for its
+    // timestring, quote, title, and author columns.
+    //
+    // Note: Checks that depend on other columns (e.g., whether the rows are in order) must
+    // be done by the caller. Validation on the timestring appearing in the quote is done
+    // when the quote is rendered in `Writer::WrapTimestring()`.
     //
     // csvRow: A single row from the CSV.
     // lineNum: The row's line number in the CSV. This is a separate parameter
     // because the row doesn't store this.
-    // outRow: output parameter. The `Row` object to serialize `csvRow`'s data into.
+    // outRow: output parameter. The `Row` object to serialize `csvRow`'s data
+    // into. If the row is invalid, this object is left untouched.
     //
     // Returns 0 on success. Any number greater than 0 considered failure.
-    int serializeRow(const std::string &csvRow, const size_t& lineNum, Row outRow) {
-        std::vector<std::string> splitRow = split(csvRow, '|');
-
-        if (splitRow.size() != 5) {
-            spdlog::error("Couldn't serialize the row because it is missing one or more columns.");
-            return 1;
-        }
-
-        outRow.lineNum     = lineNum;
-        outRow.time        = splitRow[0];
-        outRow.timestring  = splitRow[1];
-        outRow.quote       = splitRow[2];
-        outRow.title       = splitRow[3];
-        outRow.author      = splitRow[4];
-
-        return 0;
-    }
+    static int SerializeRow(const std::string& csvRow, const size_t& lineNum, Row& outRow);
 
 
-    // Generate an image of a single quote.
+    // Renders a single quote into an image.
     //
     // row: A single row from the CSV file.
     // includeCredits: `true` to write quote's author and title in the bottom right of the image, `false` to discard.
@@ -135,17 +127,18 @@ class Writer {
     // Returns a bitmap of the image as a byte buffer.
     std::vector<unsigned char> GenerateQuoteImage(const Row& row, const bool& includeCredits);
 
-    // Saves all quote images to an `images/` directory.
+
+    // Renders and saves all quotes to an `images/` directory.
     //
-    // Note: This function is defined in save_images.cpp, not writer.cpp.
-    //
-    // Each row in the CSV is parsed to create an image of each quote.
+    // This function is defined in save_images.cpp, not writer.cpp since it is not
+    // shared by the clock's program.
     void SaveImages();
-    
+
+
   private:  
-    Pen pen; // The pen to write the text with.
-    std::string text; // The text that the pen is writing.
-    TextType textType = QUOTE; // Tells the writer if the current text is a quote or credits for a quote.
+    Pen pen;                    // The pen to write the text with.
+    std::string text;           // The text that the pen is writing.
+    TextType textType = QUOTE;  // Tells the writer if the current text is a quote or credits for a quote.
 
     // An array of `Delimiters` that are used to format one or more characters in a text.
     std::array<Delimiter, static_cast<int>(DelimiterType::Count)> charDelimiters = { 
@@ -158,10 +151,10 @@ class Writer {
     
     // Initalizes a stb font.
     //
-    // This function is used by `Writer`'s constructor to initialize all of the
-    // fonts that are used to render quotes.
+    // This function is used in `Writer`'s constructor to initialize the fonts
+    // used to render quotes.
     //
-    // fontPath: File path to a TrueType or OpenType file.
+    // fontPath: File path to a TrueType or OpenType file. These are stored at share/fonts/.
     // outBuf: output parameter. A byte buffer of the font file. 
     // outFont: output parameter. A font profile used for font-related tasks, such as drawing a glyph.
     void InitFont(const std::string& fontPath, std::vector<unsigned char>& outBuf, stbtt_fontinfo& outFont) {
@@ -218,11 +211,13 @@ class Writer {
     void DrawWord(std::vector<unsigned char>& image, std::string word, bool isLast);
 
 
-    // Finds the maximum possible pixel height that can be used for a given bounding box and determiens how the text
-    // should be wrapped to fit in the bbox horizontally.
+    // Finds the maximum possible pixel height that can be used for a given
+    // bounding box and determiens how the text should be wrapped to fit in the
+    // bbox horizontally.
     //
-    // wrappedLines: output parameter. Stores the text broken up with newline delimiters to fit in the bbox horizontally.
-    //      If the text cannot fit (the optimal font scale is < `MIN_PIXEL_HEIGHT`), this stores an empty string.
+    // wrappedLines: output parameter. Stores the text broken up with newline
+    // delimiters to fit in the bbox horizontally. If the text cannot fit (the
+    // optimal font scale is < `MIN_PIXEL_HEIGHT`), this stores an empty string.
     //
     // Returns the optimal font scale that is found, or -1 if the text cannot fit.
     float FindOptimalPixelHeight(std::string& wrappedLines);
