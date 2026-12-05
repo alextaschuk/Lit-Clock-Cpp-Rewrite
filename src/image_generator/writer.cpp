@@ -117,17 +117,44 @@ float Writer::GetLineWidth(Pen& pen, const std::string& line)
 }
 
 
+int Writer::GetLineInkWidth(Pen& pen, const std::string& line)
+{
+    float x = 0.0f; // the pen's position, relative to the bbox's left edge
+    int inkRight = 0;
+    for (size_t i = 0; i < line.size(); )
+    {
+        int numBytes;
+        int codepoint = decodeUTF8(line, i, numBytes);
+        std::string character = FormatChar(pen, line.substr(i, numBytes));
+        i += numBytes;
+
+        if (character.empty())
+            continue;
+
+        BoundingBox glyphBox;
+        stbtt_GetCodepointBitmapBox(pen.font, codepoint, pen.fontScale, pen.fontScale, &glyphBox.topLeftX, &glyphBox.topLeftY, &glyphBox.bottomRightX, &glyphBox.bottomRightY);
+        int drawX = static_cast<int>(std::lround(x)) + glyphBox.topLeftX;
+        if (drawX < 0) {
+            x -= drawX;
+            drawX = 0;
+        }
+
+        inkRight = std::max(inkRight, drawX + (glyphBox.bottomRightX - glyphBox.topLeftX));
+        x += getAdvanceWidth(codepoint, *pen.font, pen.fontScale);
+    }
+    return std::max(inkRight, static_cast<int>(std::ceil(x)));
+}
+
+
 void Writer::ResizeCreditBbox(const std::string& wrappedLines)
 {
-    float longestLineWidthF = 0;
     int linesHeight = 0, longestLineWidth = 0;
     for (const std::string& line : split(wrappedLines, '\n'))
     {
         linesHeight += GetLineHeight(*pen.font, pen.fontScale);
-        longestLineWidthF = std::max(longestLineWidthF, GetLineWidth(pen, line));
+        longestLineWidth = std::max(longestLineWidth, GetLineInkWidth(pen, line));
     }
     
-    longestLineWidth = static_cast<int>(longestLineWidthF);
     bbox.topLeftX = bbox.bottomRightX - longestLineWidth;
     bbox.topLeftY = bbox.bottomRightY - linesHeight;
 }
@@ -172,7 +199,7 @@ std::string Writer::FormatChar(Pen& pen, std::string character)
 }
 
 
-void Writer::FormatWord(Pen& pen, std::string word, std::string& lines, const int& wordLength)
+void Writer::FormatWord(Pen& pen, std::string word, std::string& lines, float wordLength)
 {
     size_t pos = 0;
     size_t newlineCount = 0;
@@ -216,7 +243,7 @@ std::string Writer::WrapText(Pen& pen)
     for (size_t i = 0; i < words.size(); ++i)
     {
         const std::string& currWord= words[i];
-        int currWordLength = static_cast<int>(GetLineWidth(pen, currWord));
+        float currWordLength = GetLineWidth(pen, currWord);
 
         // A single word cannot be longer than the bbox's width.
         if (currWordLength >= bbox.bottomRightX - bbox.topLeftX)
@@ -302,7 +329,8 @@ void Writer::DrawWord(std::vector<unsigned char>& image, std::string word, bool 
         BoundingBox glyphBox;
         stbtt_GetCodepointBitmapBox(pen.font, codepoint, pen.fontScale, pen.fontScale, &glyphBox.topLeftX, &glyphBox.topLeftY, &glyphBox.bottomRightX, &glyphBox.bottomRightY); // rasterize glyph c
 
-        int drawX = pen.x + glyphBox.topLeftX; // (drawX, drawY) is the coordinate on the image where the top-left of the glyph's bbox should be placed.
+        // (drawX, drawY) is the coordinate on the image where the top-left of the glyph's bbox should be placed.
+        int drawX = static_cast<int>(std::lround(pen.x)) + glyphBox.topLeftX;
         int drawY = pen.y + glyphBox.topLeftY;
 
         // Handle the case when a glyph's ink starts outside the left of or above the image's bounding box.

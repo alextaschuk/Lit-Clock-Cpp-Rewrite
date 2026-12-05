@@ -73,7 +73,7 @@ struct Pen {
     const stbtt_fontinfo* font = nullptr;
     float fontScale; // Value used to convert from font units to pixel units
     short int color = 128; // Grayscale value (0-255) to draw text with.
-    int x = 0; // X coordinate of the pen's position on the image.
+    float x = 0; // X coordinate of the pen's position on the image.
     int y = 0; // Y coordinate of the pen's position on the image.
     
     // TODO: make static and move to FormatChar
@@ -250,7 +250,7 @@ class Writer {
     // word: The word to be formatted.
     // lines: The text to be written onto an image.
     // wordLength: The length of the word in pixels.
-    void FormatWord(Pen& pen, std::string word, std::string& lines, const int& wordLength);
+    void FormatWord(Pen& pen, std::string word, std::string& lines, float wordLength);
 
 
     // Retrieves a Delimiter from `charDelimiters` using the passed in type.
@@ -327,11 +327,25 @@ class Writer {
         return static_cast<int>((ascent - descent + lineGap) * fontScale);
     }
 
+
     // Calculates a line of text's width.
     //
     // pen: 
     // line: A single line of text, one or more words long.
     float GetLineWidth(Pen& pen, const std::string& line);
+
+
+    // Calculates how wide a line of text is when drawn (in whole pixels) from the
+    // left edge of the first glyph's ink to the right edge of the last glyph's
+    // ink or the pen's final position, whichever is further right.
+    //
+    // This can be wider than `GetLineWidth()` because some glyphs (e.g. an
+    // italic "e") draw ink past their advance width.
+    //
+    // pen: The pen to measure with. Its font changes as delimiters are found, as
+    // in `GetLineWidth()`.
+    // line: A single line of text, one or more words long.
+    int GetLineInkWidth(Pen& pen, const std::string& line);
 
 
     // Shrinks the credits bbox to fit tightly around its text, allowing the quote bbox to be enlarged and fill the blank space.
