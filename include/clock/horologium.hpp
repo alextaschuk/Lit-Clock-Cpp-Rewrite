@@ -124,8 +124,30 @@ class Horologium
         // Refreshes the display with the uploaded image in `PrepareNextQuote()`. The
         // controller is left awake.
         // 
+        // If `PAGE_TURN` is true, the image is revealed with `PageTurn()`.
+        // Otherwise the whole screen is updated at once in GC16 mode, which flashes.
+        //
         // Call this at the exact start of the minute, after `PrepareNextQuote()`.
         void ShowPreparedQuote();
+
+
+        // Reveals the image uploaded in `PrepareNextQuote()` like a turning page.
+        //
+        // The screen is updated in `PAGE_TURN_STRIPS` vertical strips, starting at
+        // the right edge and moving left, using the `PAGE_TURN_MODE` waveform. The
+        // whole image is already in the controller's memory, so each strip is only
+        // a display command and nothing is uploaded again.
+        //
+        // A new strip is started every `PAGE_TURN_STRIP_DELAY_MS` without waiting
+        // for the previous strip to finish. The strips don't overlap, so the
+        // IT8951 can run their updates at the same time, which makes the strips
+        // blend into one moving edge. If the controller can only run one update
+        // at a time, the strips run one after another instead, which still looks
+        // like a wipe, just a slower one.
+        //
+        // Returns as soon as the last strip has started. `SleepScreen()` waits for
+        // every strip to finish.
+        void PageTurn();
 
 
         // Renders the image for the given time (hour:minute), converts it to 4bpp,

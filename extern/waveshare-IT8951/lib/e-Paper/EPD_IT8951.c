@@ -928,14 +928,21 @@ void EPD_IT8951_4bp_Load(UBYTE* Frame_Buf, UWORD X, UWORD Y, UWORD W, UWORD H, U
 
 
 /******************************************************************************
-Updates the screen (GC16 mode) with an image that EPD_IT8951_4bp_Load()
+Updates an area of the screen with an image that EPD_IT8951_4bp_Load()
 already uploaded to Target_Memory_Addr. Returns as soon as the
 controller starts the update; call EPD_IT8951_WaitForDisplayReady()
 to wait for it to finish.
+
+The area doesn't have to match the uploaded image: showing part of a
+full-screen image updates only that part of the screen. Updates of
+areas that don't overlap can run at the same time.
+
+Mode: the waveform to update with, such as GC16_Mode (16 grays, flashes)
+or 3 (GL16 on most panels: 16 grays, no flash on white backgrounds).
 ******************************************************************************/
-void EPD_IT8951_4bp_Show(UWORD X, UWORD Y, UWORD W, UWORD H, UDOUBLE Target_Memory_Addr)
+void EPD_IT8951_4bp_Show(UWORD X, UWORD Y, UWORD W, UWORD H, UDOUBLE Target_Memory_Addr, UWORD Mode)
 {
-    EPD_IT8951_Display_AreaBuf(X, Y, W, H, GC16_Mode, Target_Memory_Addr);
+    void EPD_IT8951_4bp_Show(UWORD X, UWORD Y, UWORD W, UWORD H, UDOUBLE Target_Memory_Addr, UWORD Mode);
 }
 
 

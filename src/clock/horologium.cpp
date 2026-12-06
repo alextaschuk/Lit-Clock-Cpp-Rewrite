@@ -151,9 +151,37 @@ void Horologium::PrepareNextQuote(bool clearScreen)
 void Horologium::ShowPreparedQuote()
 {
     WakeScreen();
-    EPD_IT8951_4bp_Show(0, 0, Panel_Width, Panel_Height, Init_Target_Memory_Addr);
+
+    if (PAGE_TURN)
+        PageTurn();
+    else
+        EPD_IT8951_4bp_Show(0, 0, Panel_Width, Panel_Height, Init_Target_Memory_Addr, GC16_Mode);
+
     spdlog::info("Displayed a new quote.");
     RefreshBuffer(); // render the next image while the screen updates
+}
+
+void Horologium::PageTurn()
+{
+    // The x coordinate of the left edge of strip `i`, counting strips from the
+    // left. Edges are rounded down to a multiple of 8 pixels (4 bytes of the 4bpp
+    // image) so that no strip starts partway through a packed byte or word.
+    auto stripLeftEdge = [this](int i) -> UWORD {
+        if (i >= PAGE_TURN_STRIPS)
+            return Panel_Width;
+        return static_cast<UWORD>((Panel_Width * i / PAGE_TURN_STRIPS) & ~7);
+    };
+
+    // A page turns from right to left, so start with the rightmost strip.
+    for (int i = PAGE_TURN_STRIPS - 1; i >= 0; --i)
+    {
+        UWORD left = stripLeftEdge(i);
+        UWORD width = stripLeftEdge(i + 1) - left;
+        EPD_IT8951_4bp_Show(left, 0, width, Panel_Height, Init_Target_Memory_Addr, PAGE_TURN_MODE);
+
+        if (i > 0)
+            std::this_thread::sleep_for(std::chrono::milliseconds(PAGE_TURN_STRIP_DELAY_MS));
+    }
 }
 
 
