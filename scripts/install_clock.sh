@@ -63,7 +63,7 @@ print_banner() {
     echo "││││  jubba cloak, his    ┊ Wisps of sandy hair  ││││ "
     echo "││││  skin bare to the    ┊ protruded from it... ││││ "
     echo "││││                      ┊                      ││││ "
-    echo "││││  ⊃∪∩∈                ┊     Frank Herbert    ││││ "
+    echo "││││  ⊃∪∩ϵ                ┊     Frank Herbert    ││││ "
     echo "││││_____________________ ┊ _____________________││││ "
     echo "││╱══════════════════════╲┊╱══════════════════════╲││ "
     echo "╰╰━━━━━━━━━━━━━━━━━━━━━━╺___╸━━━━━━━━━━━━━━━━━━━━━━╯╯ "
@@ -91,7 +91,7 @@ print_banner() {
 
     local answer
     while true; do
-        if ! read -r -p "Proceed? [Y/N]: " answer <&"$input_fd"; then
+        if ! read -r -p "Proceed with install? [Y/N]: " answer <&"$input_fd"; then
             echo ""
             bootstrap_fail "No answer was given."
         fi
