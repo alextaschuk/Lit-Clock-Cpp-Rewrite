@@ -49,15 +49,35 @@ print_banner() {
     if [[ -n "${CLOCK_BANNER_SHOWN:-}" ]]; then
         return 0
     fi
-    
-    echo "┌──────────────────────────┐"
-    echo "│Literary Quote Clock Setup│"
-    echo "└──────────────────────────┘"
+
+    echo "    ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁   ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁     "
+    echo "╭─╱│ 176     ═══◊═══     ╲ ╱      ═══◊═══    177 │╲─╮ "
+    echo "││││                      ┊                      ││││ "
+    echo "││││  The man crawled     ┊ heat through the     ││││ "
+    echo "││││  across a dune top.  ┊ tatters. The hood    ││││ "
+    echo "││││  He was a mote       ┊ had been ripped from ││││ "
+    echo "││││  caught in the glare ┊ the cloak, but the   ││││ "
+  printf '││││  of the \e[1mnoon\e[0m sun. He ┊ man had fashioned a  ││││\n'
+    echo "││││  was dressed only in ┊ turban from a torn   ││││ "
+    echo "││││  torn remnants of a  ┊ strip of cloth.      ││││ "
+    echo "││││  jubba cloak, his    ┊ Wisps of sandy hair  ││││ "
+    echo "││││  skin bare to the    ┊ protruded from it... ││││ "
+    echo "││││                      ┊                      ││││ "
+    echo "││││  ⊃∪∩∈                ┊     Frank Herbert    ││││ "
+    echo "││││_____________________ ┊ _____________________││││ "
+    echo "││╱══════════════════════╲┊╱══════════════════════╲││ "
+    echo "╰╰━━━━━━━━━━━━━━━━━━━━━━╺___╸━━━━━━━━━━━━━━━━━━━━━━╯╯ "
+    echo ""
+    echo "          ┌──────────────────────────┐"
+    echo "          │Literary Quote Clock Setup│"
+    echo "          └──────────────────────────┘"
+
+
     echo "This script will:"
-    echo "  - Download the clock (if necessary)."
+    echo "  - Download the clock's repository (if it hasn't already been downloaded)."
     echo "  - Walk you through all of the necessary configuration to install the clock."
     echo "  - Enable boot-time startup and automatic updates (e.g. receive new quotes) for the clock."
-    echo""
+    echo ""
 
     # Prompt the user on whether they want to proceed with the install.
     # If they say no, exit the script without modifying their system.
