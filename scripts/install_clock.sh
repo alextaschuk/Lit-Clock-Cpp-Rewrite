@@ -68,11 +68,10 @@ print_banner() {
     echo "││╱══════════════════════╲┊╱══════════════════════╲││ "
     echo "╰╰━━━━━━━━━━━━━━━━━━━━━━╺___╸━━━━━━━━━━━━━━━━━━━━━━╯╯ "
     echo ""
-    echo "          ┌──────────────────────────┐"
-    echo "          │Literary Quote Clock Setup│"
-    echo "          └──────────────────────────┘"
 
-
+    echo "             ┌──────────────────────────┐"
+    echo "             │Literary Quote Clock Setup│"
+    echo "             └──────────────────────────┘"
     echo "This script will:"
     echo "  - Download the clock's repository (if it hasn't already been downloaded)."
     echo "  - Walk you through all of the necessary configuration to install the clock."
