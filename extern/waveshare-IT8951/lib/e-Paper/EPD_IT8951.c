@@ -942,7 +942,7 @@ or 3 (GL16 on most panels: 16 grays, no flash on white backgrounds).
 ******************************************************************************/
 void EPD_IT8951_4bp_Show(UWORD X, UWORD Y, UWORD W, UWORD H, UDOUBLE Target_Memory_Addr, UWORD Mode)
 {
-    void EPD_IT8951_4bp_Show(UWORD X, UWORD Y, UWORD W, UWORD H, UDOUBLE Target_Memory_Addr, UWORD Mode);
+    EPD_IT8951_Display_AreaBuf(X, Y, W, H, Mode, Target_Memory_Addr);
 }
 
 
