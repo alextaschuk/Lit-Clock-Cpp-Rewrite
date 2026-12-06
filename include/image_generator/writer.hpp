@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -12,7 +13,7 @@
 #include "delimiter.hpp"
 #include "utils.hpp"
 
-// Stores a single row from the quotes CSV
+// Stores a single row from the quotes CSV and information about the row.
 struct Row {
     std::string time = "";
     std::string timestring = "";
@@ -20,16 +21,19 @@ struct Row {
     std::string title = "";
     std::string author = "";
     size_t lineNum = 0; // line in the CSV that the row was read from
+    int hour = 0;       // `Row::time`'s hour (0-23)
+    int minute = 0;     // `Row::time`'s minute (0-59)
 };
 
 
-// Stores the (x,y) coordinate pairs of the top left and bottom right corners of a bounding box.
+// Defines a box to constrain where on an image a string of text may be written.
 struct BoundingBox {
     int topLeftX = 0;
     int topLeftY = 0;
     int bottomRightX = 0;
     int bottomRightY = 0;
 };
+
 
 // Stores all of the fonts that may be used and their raw byte buffers.
 struct Fonts {
@@ -50,6 +54,8 @@ struct Fonts {
     stbtt_fontinfo italicBold;
 
     // The font to write a quote's credits with. 
+    // Not used, but an available if a different font should be used for a quote's
+    // credits.
     std::vector<unsigned char> creditBuf;
     stbtt_fontinfo credit;
 };
@@ -64,10 +70,10 @@ enum TextType {
 // Stores information used to write a glyph on an image. It tracks the image's bounds, where on the image the glyph should be written, the
 // font used to write the glyph, the font's scale, and the color of the glyph.
 struct Pen {
-    stbtt_fontinfo font;
+    const stbtt_fontinfo* font = nullptr;
     float fontScale; // Value used to convert from font units to pixel units
     short int color = 128; // Grayscale value (0-255) to draw text with.
-    int x = 0; // X coordinate of the pen's position on the image.
+    float x = 0; // X coordinate of the pen's position on the image.
     int y = 0; // Y coordinate of the pen's position on the image.
     
     // TODO: make static and move to FormatChar
@@ -77,10 +83,43 @@ struct Pen {
 
 class Writer {
   public:
+    Writer() {
+        try {
+            InitFont(projectPath("/share/fonts/Bookerly.ttf"), fonts.regularBuf, fonts.regular);
+            InitFont(projectPath("/share/fonts/Bookerly-Italic.ttf"), fonts.italicBuf, fonts.italic);
+            InitFont(projectPath("/share/fonts/Bookerly-Bold.ttf"), fonts.boldBuf, fonts.bold);
+            InitFont(projectPath("/share/fonts/Bookerly-Bold-Italic.ttf"), fonts.italicBoldBuf, fonts.italicBold);
+        } catch (const std::runtime_error& e) {
+            spdlog::critical("Failed to initialize a font: {}", e.what());
+            exit(0);
+        }
+    }
+
     BoundingBox bbox; // An area that the pen must write inside of.
     Fonts fonts; // Stores all fonts that could be used to write a quote or its credits.
 
-    // Generate an image of a single quote.
+
+    // Validates and serializes a row from the quotes CSV into a `Row`.
+    //
+    // A row is valid iff it has exactly 5 columns, the value in its time column is
+    // in the correct 24-hour HH:MM format, it has a non-empty string for its
+    // timestring, quote, title, and author columns.
+    //
+    // Note: Checks that depend on other columns (e.g., whether the rows are in order) must
+    // be done by the caller. Validation on the timestring appearing in the quote is done
+    // when the quote is rendered in `Writer::WrapTimestring()`.
+    //
+    // csvRow: A single row from the CSV.
+    // lineNum: The row's line number in the CSV. This is a separate parameter
+    // because the row doesn't store this.
+    // outRow: output parameter. The `Row` object to serialize `csvRow`'s data
+    // into. If the row is invalid, this object is left untouched.
+    //
+    // Returns 0 on success. Any number greater than 0 considered failure.
+    static int SerializeRow(const std::string& csvRow, const size_t& lineNum, Row& outRow);
+
+
+    // Renders a single quote into an image.
     //
     // row: A single row from the CSV file.
     // includeCredits: `true` to write quote's author and title in the bottom right of the image, `false` to discard.
@@ -88,35 +127,18 @@ class Writer {
     // Returns a bitmap of the image as a byte buffer.
     std::vector<unsigned char> GenerateQuoteImage(const Row& row, const bool& includeCredits);
 
-    // Saves all quote images to an `images/` directory.
+
+    // Renders and saves all quotes to an `images/` directory.
     //
-    // Note: This function is defined in save_images.cpp, not writer.cpp.
-    //
-    // Each row in the CSV is parsed to create an image of each quote.
+    // This function is defined in save_images.cpp, not writer.cpp since it is not
+    // shared by the clock's program.
     void SaveImages();
 
 
-    // Initalizes a stb font.
-    //
-    // fontPath: File path to a TrueType or OpenType file.
-    // outBuf: output parameter. A byte buffer of the font file. 
-    // outFont: output parameter. A font profile used for font-related tasks, such as drawing a glyph.
-    void InitFont(const std::string& fontPath, std::vector<unsigned char>& outBuf, stbtt_fontinfo& outFont) {
-        std::ifstream fontStream(fontPath, std::ios::binary); // read the entire font file into a buffer
-        if (!fontStream) {
-            throw std::runtime_error("Failed to open font file: " + fontPath);
-        }
-
-        outBuf = std::vector<unsigned char>(std::istreambuf_iterator<char>(fontStream), {});
-        if (!stbtt_InitFont(&outFont, outBuf.data(), 0)) {
-            throw std::runtime_error("stbtt_InitFont failed.");
-        }
-    }
-    
   private:  
-    Pen pen; // The pen to write the text with.
-    std::string text; // The text that the pen is writing.
-    TextType textType = QUOTE; // Tells the writer if the current text is a quote or credits for a quote.
+    Pen pen;                    // The pen to write the text with.
+    std::string text;           // The text that the pen is writing.
+    TextType textType = QUOTE;  // Tells the writer if the current text is a quote or credits for a quote.
 
     // An array of `Delimiters` that are used to format one or more characters in a text.
     std::array<Delimiter, static_cast<int>(DelimiterType::Count)> charDelimiters = { 
@@ -125,6 +147,25 @@ class Writer {
     Delimiter{DelimiterType::Time, CharacterDelimiters().TIMESTR},
     Delimiter{DelimiterType::EndOfLine, CharacterDelimiters().ENDOFLINE},
     };
+    
+    
+    // Initalizes a stb font.
+    //
+    // This function is used in `Writer`'s constructor to initialize the fonts
+    // used to render quotes.
+    //
+    // fontPath: File path to a TrueType or OpenType file. These are stored at share/fonts/.
+    // outBuf: output parameter. A byte buffer of the font file. 
+    // outFont: output parameter. A font profile used for font-related tasks, such as drawing a glyph.
+    void InitFont(const std::string& fontPath, std::vector<unsigned char>& outBuf, stbtt_fontinfo& outFont) {
+        std::ifstream fontStream(fontPath, std::ios::binary); // read the entire font file into a buffer
+        if (!fontStream)
+            throw std::runtime_error("Failed to open font file: " + fontPath);
+
+        outBuf = std::vector<unsigned char>(std::istreambuf_iterator<char>(fontStream), {});
+        if (!stbtt_InitFont(&outFont, outBuf.data(), 0))
+            throw std::runtime_error("stbtt_InitFont failed.");
+    }
 
 
     // Writes text inside the bounding box of an image.
@@ -170,11 +211,13 @@ class Writer {
     void DrawWord(std::vector<unsigned char>& image, std::string word, bool isLast);
 
 
-    // Finds the maximum possible pixel height that can be used for a given bounding box and determiens how the text
-    // should be wrapped to fit in the bbox horizontally.
+    // Finds the maximum possible pixel height that can be used for a given
+    // bounding box and determiens how the text should be wrapped to fit in the
+    // bbox horizontally.
     //
-    // wrappedLines: output parameter. Stores the text broken up with newline delimiters to fit in the bbox horizontally.
-    //      If the text cannot fit (the optimal font scale is < `MIN_PIXEL_HEIGHT`), this stores an empty string.
+    // wrappedLines: output parameter. Stores the text broken up with newline
+    // delimiters to fit in the bbox horizontally. If the text cannot fit (the
+    // optimal font scale is < `MIN_PIXEL_HEIGHT`), this stores an empty string.
     //
     // Returns the optimal font scale that is found, or -1 if the text cannot fit.
     float FindOptimalPixelHeight(std::string& wrappedLines);
@@ -207,7 +250,7 @@ class Writer {
     // word: The word to be formatted.
     // lines: The text to be written onto an image.
     // wordLength: The length of the word in pixels.
-    void FormatWord(Pen& pen, std::string word, std::string& lines, const int& wordLength);
+    void FormatWord(Pen& pen, std::string word, std::string& lines, float wordLength);
 
 
     // Retrieves a Delimiter from `charDelimiters` using the passed in type.
@@ -255,15 +298,16 @@ class Writer {
     }
     
 
-    // Finds the vertical extent of the tallest glyph's ascender in a line of text, measured as pixels above the baseline.
+    // Measures how far the tallest glyph in some text reaches above its baseline,
+    // in pixels.
     //
-    // Rasterizes each character in the line, tracking the smallest top-left Y offset seen (glyphs are measured relative to
-    // their baseline, so an offset of -n pixels means n pixels above the baseline).
+    // Only glyphs that `Writer::DrawWord()` draws are measured, each in the font
+    // it's drawn in (delimiters, spaces, and newlines are skipped).
     //
-    // line: A single line of text, with no newline characters.
+    // text: The text to measure. It can span several lines (e.g. the output of `WrapText()`).
     //
-    // Returns the top-left Y coordinate of the tallest (most negative) glyph box, or 0 if the line is empty.
-    int MaxAscender(const std::string& line);
+    // Returns the height of the tallest glyph's ink above its baseline, or 0 if no glyph has ink above its baseline.
+    int GetInkAscent(const std::string& text);
 
 
     // Calculates a font's recommended distance between two lines of text (the vertical distance from one line's baseline to
@@ -284,11 +328,25 @@ class Writer {
         return static_cast<int>((ascent - descent + lineGap) * fontScale);
     }
 
+
     // Calculates a line of text's width.
     //
     // pen: 
     // line: A single line of text, one or more words long.
     float GetLineWidth(Pen& pen, const std::string& line);
+
+
+    // Calculates how wide a line of text is when drawn (in whole pixels) from the
+    // left edge of the first glyph's ink to the right edge of the last glyph's
+    // ink or the pen's final position, whichever is further right.
+    //
+    // This can be wider than `GetLineWidth()` because some glyphs (e.g. an
+    // italic "e") draw ink past their advance width.
+    //
+    // pen: The pen to measure with. Its font changes as delimiters are found, as
+    // in `GetLineWidth()`.
+    // line: A single line of text, one or more words long.
+    int GetLineInkWidth(Pen& pen, const std::string& line);
 
 
     // Shrinks the credits bbox to fit tightly around its text, allowing the quote bbox to be enlarged and fill the blank space.

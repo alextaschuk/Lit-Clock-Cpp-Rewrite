@@ -21,13 +21,12 @@ extern "C" {
 // This class contains all logic to ensure that the correct quote is
 // displayed at each minute and information about the EPD that is necessary for
 // Waveshare's libraries to display images. It is used in clock.cpp's main()
-// function to continuously update the screen once every minute with a new
+// function to continuously refresh the screen once every minute with a new
 // quote.
 class Horologium
 {
     public:
-        Horologium()
-        {
+        Horologium() {
             if (DEV_Module_Init()!= 0) {
                 spdlog::critical("Error: Failed to initialize the BCM2835 hardware module.");
                 std::exit(1);
@@ -44,32 +43,24 @@ class Horologium
             spdlog::info("Waveshare EPD initialized.");
 
             int numCachedQuotes = CacheQuotes();
-            if ( numCachedQuotes == -1) {
+            if (numCachedQuotes == -1) {
                 std::string errMsg = "Failed to open CSV file containing clock's quotes. Exiting clock startup.";
+                ClearAndExit(errMsg, true);
+            } else if (numCachedQuotes == -2) {
+                std::string errMsg = "The quotes CSV is missing one or more minutes (see above). Exiting clock startup.";
                 ClearAndExit(errMsg, true);
             } else {
                 spdlog::info("Cached {0:d} quotes.", numCachedQuotes);
             }
-
-            try {
-                writer.InitFont(projectPath("/share/fonts/Bookerly.ttf"), writer.fonts.regularBuf, writer.fonts.regular);
-                writer.InitFont(projectPath("/share/fonts/Bookerly-Italic.ttf"), writer.fonts.italicBuf, writer.fonts.italic);
-                writer.InitFont(projectPath("/share/fonts/Bookerly-Bold.ttf"), writer.fonts.boldBuf, writer.fonts.bold);
-                writer.InitFont(projectPath("/share/fonts/Bookerly-Bold-Italic.ttf"), writer.fonts.italicBoldBuf, writer.fonts.italicBold);
-                writer.InitFont(projectPath("/share/fonts/Bookerly-Bold.ttf"), writer.fonts.creditBuf, writer.fonts.credit);
-            } catch (const std::runtime_error&) {
-                std::string errMsg = "Failed to initialize fonts. Exiting clock startup.";
-                ClearAndExit(errMsg, true);
-            }
         }
 
-        // What we use to render each image.
+        // What we use to render each quote.
         Writer writer;
 
-        // A cache for the quotes from a CSV file.
+        // A cache that contains a `Row` for each quote from a CSV file.
         std::vector<std::vector<Row>> quotes;
 
-        // Ring buffer containing the next `MAX_IMAGES_TO_BUFFER` number of images.
+        // Ring buffer containing the next `MAX_IMAGES_TO_BUFFER` number of rendered quotes.
         ImageBuffer buffer;
         
         // The minute of the quote most recently pushed onto the buffer.
@@ -108,12 +99,15 @@ class Horologium
         void SleepScreen();
         
 
-        // Parses the CSV of quotes and store them in a vector.
+        // Parses the CSV of quotes and stores them in `Horologium::quotes`, grouped by
+        // minute.
         //
-        // This function assumes that all quotes are in order and
-        // that none are missing.
+        // The rows don't need to be in order, but every minute of the day needs at
+        // least one valid row. Invalid rows are skipped (see
+        // `Writer::SerializeRow()`).
         //
-        // Returns the number of cached quotes, or -1 on failure.
+        // Returns the number of cached quotes, -1 if the CSV file cannot be opened,
+        // or -2 if any minute has 0 valid rows.
         int CacheQuotes();
 
         
