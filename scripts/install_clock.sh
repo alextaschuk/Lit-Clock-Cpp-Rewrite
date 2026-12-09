@@ -63,7 +63,7 @@ print_banner() {
     echo "││││  jubba cloak, his    ┊ Wisps of sandy hair  ││││ "
     echo "││││  skin bare to the    ┊ protruded from it... ││││ "
     echo "││││                      ┊                      ││││ "
-    echo "││││  ⊃∪∩ϵ                ┊     Frank Herbert    ││││ "
+    echo "││││         ⊃∪∩ϵ         ┊     Frank Herbert    ││││ "
     echo "││││_____________________ ┊ _____________________││││ "
     echo "││╱══════════════════════╲┊╱══════════════════════╲││ "
     echo "╰╰━━━━━━━━━━━━━━━━━━━━━━╺___╸━━━━━━━━━━━━━━━━━━━━━━╯╯ "
