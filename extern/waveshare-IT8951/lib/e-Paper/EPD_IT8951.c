@@ -135,14 +135,14 @@ static void EPD_IT8951_WriteMultiData(UWORD* Data_Buf, UDOUBLE Length)
 	DEV_SPI_WriteByte(Write_Preamble);
 
     EPD_IT8951_ReadBusy();
-
-    UBYTE Block[4096]; // send 2048 words at a time (4KB)
+    
+    UBYTE Block[4096]; // send 2048 words at a time (4KB, which is spidev's default buffer size)
     UDOUBLE Block_Len = 0;
 
     for(UDOUBLE i = 0; i<Length; i++)
     {
-        Block[Block_Len++] = Data_Buf[i]>>8;
-	    Block[Block_Len++] = Data_Buf[i];
+        Block[Block_Len++] = Data_Buf[i]>>8;    // copy in the word's high byte
+	    Block[Block_Len++] = Data_Buf[i];       // copy in the word's low byte
 
 	    if (Block_Len == sizeof(Block)) {
 	        DEV_SPI_Write_nByte(Block, Block_Len);
@@ -866,6 +866,7 @@ void EPD_IT8951_2bp_Refresh(UBYTE* Frame_Buf, UWORD X, UWORD Y, UWORD W, UWORD H
 /******************************************************************************
 function :	EPD_IT8951_4bp_Refresh
 parameter:  
+info: Combination of EPD_IT8951_4bp_Load() and EPD_IT8951_4bp_Show()
 ******************************************************************************/
 void EPD_IT8951_4bp_Refresh(UBYTE* Frame_Buf, UWORD X, UWORD Y, UWORD W, UWORD H, bool Hold, UDOUBLE Target_Memory_Addr, bool Packed_Write)
 {
