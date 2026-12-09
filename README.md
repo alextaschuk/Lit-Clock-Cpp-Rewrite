@@ -119,7 +119,23 @@ The bug was in `EPD_IT8951_HostAreaPackedPixelWrite_1bp()`, `_2bp()`, and `_4bp(
 The `EPD_IT8951_WriteMultiData()` sent data to the IT8951 controller one byte per SPI write call. At 4bpp, each byte holds two pixels, so a 1,448 x 1,072 (1,552,256 pixels) is 776,128 bytes, which meant 776,128 SPI write calls per image.
 
 I created `void DEV_SPI_Write_nByte(const UBYTE* Buf, UDOUBLE Len)`, which sends all of `Buf`in one SPI write call, and changed `EPD_IT8951_WriteMultiData()` to copy the image into 4 KB blocks and send each block with it. This reduced the 776,128 SPI write calls down to ~190 (189 4 KB blocks + 1 block of 1,984 leftover bytes).
-- `DEV_SPI_Write_nByte()` writes in chunks of 4 KB when BCM2835 or lg is used, but only one byte at a time for gpiod, since it has no multi-byte write function.
+- This only applies when BCM2835 or lg is used. gpiod doesn't have a multi-byte write function, so `DEV_SPI_Write_nByte()` still writes one byte per call for it.
+
+#### Benchmarking the Changes
+
+The table below shows the average timings to upload 10 4bpp images to the  IT8951 controller, before and after optimizing `EPD_IT8951_WriteMultiData()`.
+- Both versions use packed writes, so the only difference is the number of SPI write calls.
+
+| Library  | SPI clock (w/ 400 MHz core clock) | Before (one byte per call) | After (4 KB per call) | Speedup |
+| ------------ | --------- | -------------------------- | --------------------- | ------- |
+| bcm2835 | 12.5 MHz (divider 32, for RPi 4 according to Waveshare) | 1.04 s | 0.57 s | 1.8x |
+| bcm2835 | 25 MHz (divider 16, for RPi 3/3B/3B+ according to Waveshare) | 0.78 s | 0.29 s | 2.7x |
+| lg | 12.5 MHz (Waveshare default in [DEV_Config.c](/extern/waveshare-IT8951/lib/Config/DEV_Config.c#288)) | 4.07 s | 0.51 s | 8.0x |
+| lg | 25 MHz | 3.80 s | 0.26 s | 14.6x |
+
+- After the change, lg becomes slightly faster than bcm2835 because the kernel sends each 4 KB block via DMA, while bcm2835 has to use the CPU.
+- The upload speed can't be faster than the time it takes to send 776,128 bytes over SPI (~0.50 seconds at 12.5 MHz, ~0.25 seconds at 25 MHz). The 4 KB writes come within 0.01–0.07 s of this, so the primary limiting factor is now the RPi's SPI clock.
+- The before vs. after speedup for lg would _probably_ be even larger on an RPi 5 since it has better hardware, but I wouldn't generalize the lg results because the SPI hardware is different compared to an RPi 3. That said, I don't own an RPi 5, so I can't check.
 
 
 ### Image Rendering Speed
