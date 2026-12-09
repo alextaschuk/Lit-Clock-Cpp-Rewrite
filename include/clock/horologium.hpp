@@ -7,7 +7,7 @@
 #include <string>
 
 extern "C" {
-    #include "waveshare-IT8951/lib/e-Paper/EPD_IT8951.h"
+    #include "waveshare-IT8951/e-Paper/EPD_IT8951.h"
 }
 
 #include "spdlog/spdlog.h" // logger

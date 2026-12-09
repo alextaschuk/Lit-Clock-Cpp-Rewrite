@@ -91,13 +91,11 @@ if(BUILD_CLOCK)
 
     # Waveshare IT8951 Driver
     file(GLOB IT8951_SOURCES
-        extern/waveshare-IT8951/lib/e-Paper/*.c
-        #extern/waveshare-IT8951/lib/Config/*.c
-        extern/waveshare-IT8951/lib/GUI/*.c
-        extern/waveshare-IT8951/lib/Fonts/*.c
+        extern/waveshare-IT8951/e-Paper/*.c
+        #extern/waveshare-IT8951/Config/*.c
     )
     # add only DEV_Config file from Config folder
-    list(APPEND IT8951_SOURCES extern/waveshare-IT8951/lib/Config/DEV_Config.c)
+    list(APPEND IT8951_SOURCES extern/waveshare-IT8951/Config/DEV_Config.c)
 
     add_library(it8951 STATIC ${IT8951_SOURCES})
     target_include_directories(it8951 PUBLIC extern)

@@ -77,9 +77,8 @@ void DEV_SPI_WriteByte(UBYTE Value)
 void DEV_SPI_Write_nByte(const UBYTE* Buf, UDOUBLE Len)
 {
 #ifdef BCM
-	bcm2835_spi_writenb((char*)Buf, Len); // send the buffer in one call
+	bcm2835_spi_writenb((char*)Buf, Len);
 #elif  LGPIO
-	// send the buffer in chunks of at most 4 KB (spidev rejects larger transfers by default)
     while (Len > 0)
 	{
         int Count = (Len > DEV_SPI_MAX_TRANSFER) ? DEV_SPI_MAX_TRANSFER : (int)Len;

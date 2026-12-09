@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "spdlog/spdlog.h"
-#include "waveshare-IT8951/lib/Config/DEV_Config.h"
+#include "waveshare-IT8951/Config/DEV_Config.h"
 #include "image_generator/writer.hpp"
 
 #include "constants.hpp"

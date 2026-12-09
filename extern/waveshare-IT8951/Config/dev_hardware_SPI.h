@@ -65,14 +65,12 @@ typedef enum{
     SPI_CS_Mode_NONE = 3  /*!< No CS, control it yourself */
 }SPIChipSelect;
 
-typedef enum
-{
+typedef enum{
     SPI_BIT_ORDER_LSBFIRST = 0,  /*!< LSB First */
     SPI_BIT_ORDER_MSBFIRST = 1   /*!< MSB First */
 }SPIBitOrder;
 
-typedef enum
-{
+typedef enum{
     SPI_3WIRE_Mode = 0,
     SPI_4WIRE_Mode = 1
 }BusMode;
@@ -81,7 +79,8 @@ typedef enum
 /**
  * Define SPI attribute
 **/
-typedef struct SPIStruct {
+typedef struct SPIStruct
+{
     //GPIO
     uint16_t SCLK_PIN;
     uint16_t MOSI_PIN;
