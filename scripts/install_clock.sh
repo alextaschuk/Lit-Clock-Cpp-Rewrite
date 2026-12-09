@@ -51,7 +51,7 @@ print_banner() {
     fi
 
     echo "    ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁   ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁     "
-    echo "╭─╱│ 176     ═══◊═══     ╲ ╱      ═══◊═══    177 │╲─╮ "
+    echo "╭─╱│ 176     ═══◊═══     ╲ ╱     ═══◊═══     177 │╲─╮ "
     echo "││││                      ┊                      ││││ "
     echo "││││  The man crawled     ┊ heat through the     ││││ "
     echo "││││  across a dune top.  ┊ tatters. The hood    ││││ "
