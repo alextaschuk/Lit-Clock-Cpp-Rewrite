@@ -4,7 +4,7 @@
     <img src="share/examples/demo.png" alt="A quote from \"Dune\" by Frank Herbert for 12:00 that reads \"The man crawled across a dune top. He was a mote caught in the glare of the noon sun\"" height="300"/>
 </p>
 
-This is a C++ rewrite of my [Literary Quote Clock](https://github.com/alextaschuk/Literary-Quote-Clock), which was written in Python originally. It has all of the Python clock's features, and even improves upon some of them. The clock was written for Waveshare's 6-inch e-paper display (EPD), but is compatible with all of their EPDs that have an IT8951 RPi HAT. For developer information (e.g. how to manually build the clock), see [dev.md](/dev.md).
+This is a C++ rewrite of my [Literary Quote Clock](https://github.com/alextaschuk/Literary-Quote-Clock), which was originally written in Python. It has all of the Python clock's features, and improves upon several of them. The clock was written for Waveshare's 6-inch e-paper display (EPD), but is compatible with all of their EPDs that have an IT8951 RPi HAT. For developer information (e.g. how to manually build the clock), see [dev.md](/dev.md).
 
 - The frame for this clock is a WIP.
 
@@ -16,11 +16,11 @@ This is a C++ rewrite of my [Literary Quote Clock](https://github.com/alextaschu
     2. [Installing the Clock](#installing-the-clock)
     3. [Uninstalling the Clock](#uninstalling-the-clock)
 2. [Improvements and Changes](#improvements-and-changes)
-    1. [Improving the Vertical Spacing of Text](#improving-the-vertical-spacing-of-text)
-    2. [Optimizing Waveshare's Display Driver](#optimizing-waveshares-display-driver)
+    1. [Simplifying Text Formatting](#simplifying-text-formatting)
+    2. [Improving the Vertical Spacing Between Lines of Text](#improving-the-vertical-spacing-between-lines-of-text)
+    3. [Optimizing Waveshare's Display Driver](#optimizing-waveshares-display-driver)
 
 </details>
-
 
 ## How to Install/Uninstall the Clock
 
@@ -36,29 +36,27 @@ For documentation on how to manually build and install the image saver and/or cl
     1. Ensure the screen is properly connected to the RPi.
     2. Set the DIP switch to SPI mode on the IT8951 Driver HAT.
     3. Enable the SPI interface and restart the RPi.
+    4. (_Optional_) If you're installing the clock on an RPi 5 or higher, **prior** to restarting the RPi, you'll also need to follow the step to modify `config.txt`.
 
-    - _Note_: If you're installing the clock on an RPi 5 or higher, **prior** to restarting the RPi, you'll also need to follow the optional step to modify `config.txt` (see "If you use lg or gpiod library, you need to execute the following commands:" on the wiki).
-
-2. Download the clock's install script:
+2. Download the clock's install script (it doesn't matter where it's downloaded to or ran from):
 
     ```sh
     curl -fsSLO https://raw.githubusercontent.com/alextaschuk/Lit-Clock-Cpp-Rewrite/main/scripts/install_clock.sh
     ```
 
-    - _Note_: It doesn't matter where the script is downloaded to or ran from.
 
-3. Run the install script. It clones this repository into a `Lit-Clock-Cpp-Rewrite/` folder and completes the clock's install process:
+3. Run the install script. The script clones this repository into a `Lit-Clock-Cpp-Rewrite/` folder and completes the clock's install process:
+
+    - To clone the repository into a directory other than the current working directory, pass in the directory's path (the directory is created if it doesn't exist):
+
+    ```sh
+    bash install_clock.sh /path/to/directory
+    ```
 
     - To clone the repository into the current working directory:
 
     ```sh
     bash install_clock.sh
-    ```
-
-    - To clone the repository into a specific directory, pass in the directory's path (the directory is created if it doesn't exist):
-
-    ```sh
-    bash install_clock.sh /path/to/directory
     ```
 
 
@@ -70,14 +68,24 @@ For documentation on how to manually build and install the image saver and/or cl
     bash scripts/uninstall_clock.sh
     ```
 
-    - _Note_: Though this is a destructive script, if the install script did not install a GPIO library (i.e., it was already installed on the RPi), the system-wide installation is not modified.
+    - _Note_: Though this is a destructive script, if the install script did not install the clock's GPIO library (i.e., it was already installed on the RPi), the system-wide installation is not modified.
 
 
 ## Improvements and Changes
 
-### Improving the Vertical Spacing of Text
+### Simplifying Text Formatting
 
-A drawback to my original image rendering program in Python is that instantiating a new Pillow `ImageFont.truetype` object requires a `size` argument to be passed, which is the font's size, in pixels (i.e., the size of the font, already scaled to px units). Pillow doesn't expose a TrueType font's linegap, so the spacing between two lines of text in my Python program isn't exact. It's calculated with:
+The Python clock uses some pretty weird text delimiters to make text italic, bold, and to put it on a new line. I'd planned to change the delimiters on that clock to somewhat match how markdown files format text, but I stopped working on that clock after I began working on this rewrite, so I never got around to it and decided to just implement it here. 
+- For _italic_ text,  `'_'` is used instead of `'◻'`, and **bold** text is delimited by `'*'` is used instead of `'◯'`.
+  - Text can be wrapped with both to make it ***bold and italic***, same as the Python clock.
+- To put text on a newline, `"\n"` can be used (repeatedly to add white space between lines of text). The Python clock uses two newline delimiters : `'␤'`, which is equivalent to '`\n'`, and `'⇇'`, which is equivalent to `"\n\n"`.
+- The rewrite also introduces a new delimiter: `'\'`, which is used as an escape character.
+
+For more info about text formatting, see [Text Formatting](/dev.md#text-formatting) in [Dev.md](/dev.md).
+
+### Improving the Vertical Spacing Between Lines of Text
+
+A drawback to my original image rendering program in Python is that instantiating a new Pillow `ImageFont.truetype` object requires a `size` argument to be passed, which is the font's size, in pixels (i.e., the size of the font, already scaled to px units). Pillow doesn't expose a TrueType font's linegap, so the spacing between two lines of text in my Python program is improvised with:
 
 
 ```Python
