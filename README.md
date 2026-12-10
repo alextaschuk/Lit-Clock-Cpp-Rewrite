@@ -129,9 +129,9 @@ The `EPD_IT8951_WriteMultiData()` sent data to the IT8951 controller one byte pe
 I created `void DEV_SPI_Write_nByte(const UBYTE* Buf, UDOUBLE Len)`, which sends all of `Buf`in one SPI write call, and changed `EPD_IT8951_WriteMultiData()` to copy the image into 4 KB blocks and send each block with it. This reduced the 776,128 SPI write calls down to ~190 (189 4 KB blocks + 1 block of 1,984 leftover bytes).
 - This only applies when BCM2835 or lg is used. gpiod doesn't have a multi-byte write function, so `DEV_SPI_Write_nByte()` still writes one byte per call for it.
 
-#### Benchmarking the Changes
+#### Benchmark for `EPD_IT8951_WriteMultiData()` 
 
-The table below shows the average timings to upload 10 4bpp images to the  IT8951 controller, before and after optimizing `EPD_IT8951_WriteMultiData()`. Both versions use packed writes, so the only difference is the number of SPI write calls.
+The table below shows the average timings to upload 10 4bpp images to the IT8951 controller, before and after optimizing `EPD_IT8951_WriteMultiData()`. Both versions use packed writes, so the only difference is the number of SPI write calls.
 
 | Library  | SPI clock (w/ 400 MHz core clock) | Before (one byte per call) | After (4 KB per call) | Speedup |
 | ------------ | --------- | -------------------------- | --------------------- | ------- |
