@@ -4,7 +4,7 @@
     <img src="share/examples/demo.png" alt="A quote from \"Dune\" by Frank Herbert for 12:00 that reads \"The man crawled across a dune top. He was a mote caught in the glare of the noon sun\"" height="300"/>
 </p>
 
-This is a C++ rewrite of my [Literary Quote Clock](https://github.com/alextaschuk/Literary-Quote-Clock), which was originally written in Python. It has all of the Python clock's features, and improves upon several of them. The clock was written for Waveshare's 6-inch e-paper display (EPD), but is compatible with all of their EPDs that have an IT8951 RPi HAT. For developer information (e.g. how to manually build the clock), see [dev.md](/dev.md).
+This is a C++ rewrite of my [Literary Quote Clock](https://github.com/alextaschuk/Literary-Quote-Clock), which was originally written in Python. It has all of the Python clock's features, and improves upon several of them.
 
 - The frame for this clock is a WIP.
 
@@ -17,7 +17,7 @@ This is a C++ rewrite of my [Literary Quote Clock](https://github.com/alextaschu
     3. [Uninstalling the Clock](#uninstalling-the-clock)
 2. [Improvements and Changes](#improvements-and-changes)
     1. [Simplifying Text Formatting](#simplifying-text-formatting)
-    2. [Improving the Vertical Spacing Between Lines of Text](#improving-the-vertical-spacing-between-lines-of-text)
+    2. [Rendering Quotes with Accurate Linespacing](#rendering-quotes-with-accurate-linespacing)
     3. [Optimizing Waveshare's Display Driver](#optimizing-waveshares-display-driver)
 
 </details>
@@ -27,6 +27,7 @@ This is a C++ rewrite of my [Literary Quote Clock](https://github.com/alextaschu
 ### Clock Materials
 - [Raspberry Pi](https://www.raspberrypi.com/products/)
 - [Waveshare 6-inch E-ink Display & HAT](https://www.waveshare.com/6inch-hd-e-paper-hat.htm)
+    - The clock was written for their 1448×1072 screen, but is compatible with any display that has an IT8951 RPi HAT. If you have a different screen size, there are some variables you'll need to change in [constants.cpp](/include/constants.hpp).
 
 ### Installing the Clock
 
@@ -75,7 +76,7 @@ For documentation on how to manually build and install the image saver and/or cl
 
 ### Simplifying Text Formatting
 
-The Python clock uses some pretty weird text delimiters to make text italic, bold, and to put it on a new line. I'd planned to change the delimiters on that clock to somewhat match how markdown files format text, but I stopped working on that clock after I began working on this rewrite, so I never got around to it and decided to just implement it here. 
+The Python clock uses some pretty weird text delimiters to make text italic, bold, and to put it on a new line. I'd planned to change the delimiters on that clock to somewhat match Markdown's formatting syntax, but I stopped working on that clock after I began working on this rewrite, so I never got around to it and decided to just implement it here. 
 - For _italic_ text,  `'_'` is used instead of `'◻'`, and **bold** text is delimited by `'*'` is used instead of `'◯'`.
   - Text can be wrapped with both to make it ***bold and italic***, same as the Python clock.
 - To put text on a newline, `"\n"` can be used (repeatedly to add white space between lines of text). The Python clock uses two newline delimiters : `'␤'`, which is equivalent to '`\n'`, and `'⇇'`, which is equivalent to `"\n\n"`.
@@ -83,18 +84,18 @@ The Python clock uses some pretty weird text delimiters to make text italic, bol
 
 For more info about text formatting, see [Text Formatting](/dev.md#text-formatting) in [Dev.md](/dev.md).
 
-### Improving the Vertical Spacing Between Lines of Text
+### Rendering Quotes with Accurate Linespacing
 
-A drawback to my original image rendering program in Python is that instantiating a new Pillow `ImageFont.truetype` object requires a `size` argument to be passed, which is the font's size, in pixels (i.e., the size of the font, already scaled to px units). Pillow doesn't expose a TrueType font's linegap, so the spacing between two lines of text in my Python program is improvised with:
+The original quote rendering program does not add an accurate amount of vertical space between lines of text. Instantiating a new Pillow `ImageFont.truetype` object requires a `size` argument to be passed, which is the font's size in pixels (i.e., scaled to px units). Pillow doesn't expose a TrueType font's linegap, so it is improvised with:
 
 
 ```Python
 linegap = int(pen.font.getbbox("A")[3] + 4)
 ```
 
-- For a more in-depth explanation about Pillow's reasoning for this workaround, read this: [comment](https://github.com/python-pillow/Pillow/issues/6469#issuecomment-1203036583).
+- For an explanation about the reasoning for this workaround, read this: [comment](https://github.com/python-pillow/Pillow/issues/6469#issuecomment-1203036583).
 
-Since `stb_truetype.h` _does_ expose a TT font's linegap, it's possible to calculate the font's intended vertical spacing between lines of text (scaled for px units):
+Since stb_truetype _does_ expose a TT font's linegap, it's possible to calculate the font's intended linespace (scaled for px units):
 
 ```C++
 int GetLineHeight(const stbtt_fontinfo& font, const float& fontScale)
@@ -105,7 +106,7 @@ int GetLineHeight(const stbtt_fontinfo& font, const float& fontScale)
 }
 ```
 
-This improves the readability of text, especially for quotes that are several lines long:
+This improves the readability of text, especially for quotes that are several lines long, compared to the workaround for Pillow:
 
 <p align="center">
     <img src="share/examples/vertical-spacing-comparison.png" height="400"/>
@@ -114,7 +115,7 @@ This improves the readability of text, especially for quotes that are several li
 
 ### Optimizing Waveshare's Display Driver
 
-**TL;DR**: I fixed a bug in Waveshare's display driver and improved their `EPD_IT8951_WriteMultiData()` function. See the PR [here](https://github.com/alextaschuk/Lit-Clock-Cpp-Rewrite/pull/10).
+**TL;DR**: [I fixed a bug in Waveshare's display driver and improved their `EPD_IT8951_WriteMultiData()` function.](https://github.com/alextaschuk/Lit-Clock-Cpp-Rewrite/pull/10)
 - The bug prevented packed writes from being used, so images had to be sent one word at a time.
 - My improvement to `EPD_IT8951_WriteMultiData()` reduced SPI library write calls for a single 4 bpp image from ~776,000 single-byte calls down to ~190 calls (for BCM2835 and lg only) containing 4 KB each.
 
@@ -126,7 +127,7 @@ The bug was in `EPD_IT8951_HostAreaPackedPixelWrite_1bp()`, `_2bp()`, and `_4bp(
 
 The `EPD_IT8951_WriteMultiData()` sent data to the IT8951 controller one byte per SPI write call. At 4bpp, each byte holds two pixels, so a 1,448 x 1,072 (1,552,256 pixels) is 776,128 bytes, which meant 776,128 SPI write calls per image.
 
-I created `void DEV_SPI_Write_nByte(const UBYTE* Buf, UDOUBLE Len)`, which sends all of `Buf`in one SPI write call, and changed `EPD_IT8951_WriteMultiData()` to copy the image into 4 KB blocks and send each block with it. This reduced the 776,128 SPI write calls down to ~190 (189 4 KB blocks + 1 block of 1,984 leftover bytes).
+I created `void DEV_SPI_Write_nByte(const UBYTE* Buf, UDOUBLE Len)`, which sends all of `Buf`in one SPI write call, and changed `EPD_IT8951_WriteMultiData()` to copy the image into 4 KB blocks and send each block with it. This reduced the 776,128 SPI write calls down to 190 (189 4 KB blocks + 1 block of 1,984 leftover bytes).
 - This only applies when BCM2835 or lg is used. gpiod doesn't have a multi-byte write function, so `DEV_SPI_Write_nByte()` still writes one byte per call for it.
 
 #### Benchmark for `EPD_IT8951_WriteMultiData()` 
