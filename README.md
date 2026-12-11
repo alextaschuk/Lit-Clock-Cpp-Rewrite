@@ -17,7 +17,7 @@ This is a C++ rewrite of my [Literary Quote Clock](https://github.com/alextaschu
     3. [Uninstalling the Clock](#uninstalling-the-clock)
 2. [Improvements and Changes](#improvements-and-changes)
     1. [Simplifying Text Formatting](#simplifying-text-formatting)
-    2. [Rendering Quotes with Accurate Linespacing](#rendering-quotes-with-accurate-linespacing)
+    2. [Accurate Linespacing for Rendered Quotes](#accurate-linespacing-for-rendered-quotes)
     3. [Optimizing Waveshare's Display Driver](#optimizing-waveshares-display-driver)
 
 </details>
@@ -84,7 +84,7 @@ The Python clock uses some pretty weird text delimiters to make text italic, bol
 
 For more info about text formatting, see [Text Formatting](/dev.md#text-formatting) in [Dev.md](/dev.md).
 
-### Rendering Quotes with Accurate Linespacing
+### Accurate Linespacing for Rendered Quotes
 
 The original quote rendering program does not add an accurate amount of vertical space between lines of text. Instantiating a new Pillow `ImageFont.truetype` object requires a `size` argument to be passed, which is the font's size in pixels (i.e., scaled to px units). Pillow doesn't expose a TrueType font's linegap, so it is improvised with:
 
