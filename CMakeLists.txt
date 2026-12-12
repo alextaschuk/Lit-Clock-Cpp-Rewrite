@@ -111,7 +111,7 @@ add_subdirectory(extern/spdlog)
 # core code used by the clock and image generator
 add_library(core STATIC
     src/image_generator/writer.cpp
-    src/utils.cpp
+    include/utils.hpp
 )
 
 target_include_directories(core PUBLIC include)
