@@ -1,4 +1,5 @@
-#include "image_generator/writer.hpp"
+// Saves all rendered quotes to an images/ folder.
+#include "quote_render/writer.hpp"
 
 #include <chrono>
 #include <filesystem>

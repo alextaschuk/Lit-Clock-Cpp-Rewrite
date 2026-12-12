@@ -1,4 +1,4 @@
-#include "image_generator/writer.hpp"
+#include "quote_render/writer.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -14,7 +14,7 @@
 #include "spdlog/spdlog.h"
 
 #include "constants.hpp"
-#include "image_generator/delimiter.hpp"
+#include "quote_render/delimiter.hpp"
 #include "utils.hpp"
 
 
@@ -405,8 +405,7 @@ void Writer::DrawWord(std::vector<unsigned char>& image, std::string word, bool 
 
 void Writer::WriteInBBox(std::vector<unsigned char>& image, const Row& row)
 {
-    // Wrap the timestring with "|" so that it can be found again when writing the quote.
-    // If the timestring isn't found, write an error message instead.
+    // wrap the timestring with "|" so that it can be found again when writing the quote.
     if (textType == QUOTE)
         WrapTimestring(row, text);
 
@@ -421,13 +420,14 @@ void Writer::WriteInBBox(std::vector<unsigned char>& image, const Row& row)
     }
     pen.fontScale = stbtt_ScaleForPixelHeight(&fonts.regular, optimalPixelHeight);
 
+    // Resize the credit bbox to optimize the quote bbox's size.
     if (textType == CREDITS)
-        ResizeCreditBbox(wrappedLines); // Resize the credit bbox to optimize the quote bbox's size.
+        ResizeCreditBbox(wrappedLines);
 
-    ResetPen(bbox.topLeftX, bbox.topLeftY); // move the pen to its starting position.
     ResetDelimCount();
-
+    ResetPen(bbox.topLeftX, bbox.topLeftY);
     pen.y += GetInkAscent(wrappedLines);
+
     for (const std::string& line : split(wrappedLines, '\n'))
     {
         pen.x = bbox.topLeftX;
@@ -455,7 +455,7 @@ std::vector<unsigned char> Writer::GenerateQuoteImage(const Row& row, const bool
     // Leave some room around the screen so that text isn't written right up to its edges.
     const float SCALE_MULTIPLIER = 0.99f;
     BoundingBox quoteBBox;
-    quoteBBox.topLeftX      =  static_cast<int>(std::floor(SCREEN_WIDTH - SCREEN_WIDTH * SCALE_MULTIPLIER));
+    quoteBBox.topLeftX      = static_cast<int>(std::floor(SCREEN_WIDTH - SCREEN_WIDTH * SCALE_MULTIPLIER));
     quoteBBox.topLeftY      = static_cast<int>(std::floor(SCREEN_HEIGHT - SCREEN_HEIGHT * SCALE_MULTIPLIER));
     quoteBBox.bottomRightX  = static_cast<int>(std::floor(SCREEN_WIDTH * SCALE_MULTIPLIER));
     quoteBBox.bottomRightY  = static_cast<int>(std::floor(SCREEN_HEIGHT * SCALE_MULTIPLIER));

@@ -110,7 +110,7 @@ add_subdirectory(extern/spdlog)
 
 # core code used by the clock and image generator
 add_library(core STATIC
-    src/image_generator/writer.cpp
+    src/quote_render/writer.cpp
     include/utils.hpp
 )
 
@@ -123,7 +123,7 @@ target_compile_options(core PRIVATE -Wall -Wextra)
 
 # Executable to save images to folder (./save_images)
 add_executable(save_images
-    src/image_generator/save_images.cpp
+    src/quote_render/save_images.cpp
 )
 
 target_compile_options(save_images PRIVATE -Wall -Wextra)

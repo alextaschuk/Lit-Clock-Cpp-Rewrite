@@ -14,7 +14,7 @@ extern "C" {
 
 #include "constants.hpp"
 #include "image_buffer.hpp"
-#include "image_generator/writer.hpp"
+#include "quote_render/writer.hpp"
 
 // Determines which quote image should be displayed.
 //
