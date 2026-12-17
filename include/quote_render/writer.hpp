@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <fstream>
@@ -12,6 +13,24 @@
 
 #include "delimiter.hpp"
 #include "utils.hpp"
+
+
+// How far some text's ink reaches above and below its baselines, in pixels.
+struct InkExtent {
+    int ascent = 0;             // The height of the tallest glyph's ink above its baseline.
+    int descent = 0;            // The depth of the deepest glyph's ink below its baseline.
+    int lastLineDescent = 0;    // The depth of the deepest ink below the last line's baseline.
+};
+
+
+// How much room a word takes up when it's drawn, in pixels, measured from the pen's position before the word.
+struct WordExtent {
+    float advance = 0.0f;       // How far the pen moves after drawing the word (not counting a space after it).
+    float inkRight = 0.0f;      // Where the word's ink ends on the right.
+    int inkLeftOverhang = 0;    // How far the word's ink starts left of the pen (0 if it doesn't).
+    int inkDescent = 0;         // The depth of the word's deepest ink below the baseline.
+};
+
 
 // Stores a single row from the quotes CSV and information about the row.
 struct Row {
@@ -26,7 +45,7 @@ struct Row {
 };
 
 
-// Defines a box to constrain where on an image a string of text may be written.
+// Defines a box to constrain where a string of text may be written on an image.
 struct BoundingBox {
     int topLeftX = 0;
     int topLeftY = 0;
@@ -139,6 +158,7 @@ class Writer {
     Pen pen;                    // The pen to write the text with.
     std::string text;           // The text that the pen is writing.
     TextType textType = QUOTE;  // Tells the writer if the current text is a quote or credits for a quote.
+    bool reserveLineGap = false; // `true` while fitting a quote that has credits below it (see `WrapText()`).
 
     // An array of `Delimiters` that are used to format one or more characters in a text.
     std::array<Delimiter, static_cast<int>(DelimiterType::Count)> charDelimiters = { 
@@ -159,23 +179,35 @@ class Writer {
     // outFont: output parameter. A font profile used for font-related tasks, such as drawing a glyph.
     void InitFont(const std::string& fontPath, std::vector<unsigned char>& outBuf, stbtt_fontinfo& outFont) {
         std::ifstream fontStream(fontPath, std::ios::binary); // read the entire font file into a buffer
-        if (!fontStream)
+        if (!fontStream) {
             throw std::runtime_error("Failed to open font file: " + fontPath);
+        }
 
         outBuf = std::vector<unsigned char>(std::istreambuf_iterator<char>(fontStream), {});
-        if (!stbtt_InitFont(&outFont, outBuf.data(), 0))
+        if (!stbtt_InitFont(&outFont, outBuf.data(), 0)) {
             throw std::runtime_error("stbtt_InitFont failed.");
+        }
     }
 
 
-    // Writes text inside the bounding box of an image.
+    // Finds the font size and line wrapping for `Writer::text` inside `bbox`, without drawing anything.
     //
+    // Sets `pen.fontScale` to the size found. If the text is credits, also shrinks `bbox` around their ink (see
+    // `ResizeCreditBbox()`). If the text can't fit, `Writer::text` is replaced with an error message, which is laid out instead.
+    //
+    // row: The row being drawn. Its timestring is used to find the time in a quote.
+    //
+    // Returns the text, wrapped with newline delimiters.
+    std::string LayoutInBBox(const Row& row);
+
+
+    // Draws text that `LayoutInBBox()` has laid out, with the tallest glyph's ink starting at the top of `bbox`.
     // image: Bitmap of the image to write on.
-    // timestr: Optional substring within a quote that contains the time. Only passed in if the text being written is a quote.
-    void WriteInBBox(std::vector<unsigned char>& image, const Row& row);
+    // wrappedLines: The text to draw, as returned by `LayoutInBBox()`. It's drawn at `pen`'s current font scale.
+    void DrawInBBox(std::vector<unsigned char>& image, const std::string& wrappedLines);
 
 
-    // A helper to `WriteInBBox()` that wraps `Writer::text` with the timestring delimiter, or replaces it with an error message if the
+    // A helper to `LayoutInBBox()` that wraps `Writer::text` with the timestring delimiter, or replaces it with an error message if the
     // timestring is missing or is not found in the quote.
     //
     // row: A row from the CSV file.
@@ -187,13 +219,10 @@ class Writer {
         const std::string errMsg = std::format("Row {}'s timestring not found in quote starting with \"{}...\"", row.lineNum, row.quote.substr(0,50));
 
         timestrBegin = toLower(row.quote).find(toLower(row.timestring));
-        if (timestrBegin == std::string::npos)
-        {
+        if (timestrBegin == std::string::npos) {
             spdlog::warn("{}", errMsg);
             text = std::format("*Error*: {}", errMsg);   
-        }
-        else
-        {
+        } else {
             timestrEnd = timestrBegin + row.timestring.size();
             std::string delim = CharacterDelimiters().TIMESTR;
             text = row.quote.substr(0, timestrBegin);
@@ -223,8 +252,13 @@ class Writer {
     float FindOptimalPixelHeight(std::string& wrappedLines);
 
 
-    // A helper to `FindOptimalPixelHeight()` that Wraps text using a given font scale such that the text doesn't overflow past
-    // the rightmost x coordinate of the bbox.
+    // A helper to `FindOptimalPixelHeight()` that wraps text using a given font scale such that the text's ink doesn't
+    // overflow past the bbox's right or bottom edge.
+    //
+    // The fit is measured by ink, the same way `DrawInBBox()` places the text: the first line's baseline is the text's
+    // ink ascent below the bbox's top, each line's baseline is one `GetLineHeight()` below the last, and the text ends
+    // where the last line's ink ends. When `reserveLineGap` is `true`, the ink must also end one `GetLineGap()` above
+    // the bbox's bottom, leaving room for the credits below it.
     //
     // pen: A temporary pen that is created and destroyed in `FindOptimalPixelHeight()`.
     // 
@@ -232,24 +266,26 @@ class Writer {
     std::string WrapText(Pen& pen);
 
 
-    // Determines which font and color should be used to write a character. If the character is a delimiter, an empty string is
-    // returned.
+    // Determines which font and color should be used to write a character. If the
+    // character is a delimiter, an empty string is returned.
     //
     // pen: A pen to track changes to the character's font and color.
-    // character: output parameter. The character whose formatting is to be checked.
-    // `pendingEscape` should be true (since it is only true for escaping delimiters).
+    // character: output parameter. The character whose formatting is to be
+    // checked. `pendingEscape` should be true (since it is only true for escaping
+    // delimiters).
     //
-    // Returns an empty string if `character` is a `CharacterDelimiter` or the escape character ("\\"). Otherwise `character` is returned. 
+    // Returns an empty string if `character` is a `CharacterDelimiter` or the
+    // escape character ("\\"). Otherwise `character` is returned.
     std::string FormatChar(Pen& pen, std::string character);
 
 
-    // A helper to `WrapText()` that checks if a word needs to be moved onto a new line, either due to text wrapping
-    // (it doesn't fit on the current line) or custom formatting (contains one or more "\n").
+    // A helper to `WrapText()` that checks if a word needs to be moved onto a new
+    // line, either due to text wrapping (it doesn't fit on the current line) or
+    // custom formatting (contains one or more "\n").
     //
     // pen: A temporary pen that is created and destroyed in `FindOptimalPixelHeight()`.
-    // word: The word to be formatted.
-    // lines: The text to be written onto an image.
-    // wordLength: The length of the word in pixels.
+    // word: The word to be formatted. lines: The text to be written onto an image.
+    // wordLength: How far right of the pen the word's ink ends, in pixels.
     void FormatWord(Pen& pen, std::string word, std::string& lines, float wordLength);
 
 
@@ -263,7 +299,9 @@ class Writer {
     // a nullptr is returned.
     Delimiter* FindDelimiter(const std::string& character) {
         for (auto& delim : charDelimiters) {
-            if (delim.character == character) return &delim;
+            if (delim.character == character) {
+                return &delim;
+            }
         }
         return nullptr;
     }
@@ -276,7 +314,7 @@ class Writer {
 
 
     // Moves the pen to some (x,y) coordinate.
-    void ResetPen (int x_pos, int y_pos) {
+    void MovePen (int x_pos, int y_pos) {
         pen.x = x_pos;
         pen.y = y_pos;
     }
@@ -298,53 +336,87 @@ class Writer {
     }
     
 
-    // Measures how far the tallest glyph in some text reaches above its baseline,
-    // in pixels.
+    // The ascent is used to place the first line's baseline so that the tallest
+    // glyph's ink starts at the top of the bbox. Only glyphs that
+    // `Writer::DrawWord()` draws are measured, each in the font it's drawn in, so
+    // formatting delimiters, escape characters, spaces and newlines are skipped.
+    // Delimiter counts are reset before and after measuring.
     //
-    // Only glyphs that `Writer::DrawWord()` draws are measured, each in the font
-    // it's drawn in (delimiters, spaces, and newlines are skipped).
+    // pen: The pen to measure with. Its font scale is used.
     //
-    // text: The text to measure. It can span several lines (e.g. the output of `WrapText()`).
+    // text: The text to measure. It can span several lines (e.g. the output of
+    // `WrapText()`).
     //
-    // Returns the height of the tallest glyph's ink above its baseline, or 0 if no glyph has ink above its baseline.
-    int GetInkAscent(const std::string& text);
+    // Returns the text's `InkExtent`. A value is 0 if no glyph has ink on that
+    // side of its baseline.
+    InkExtent GetInkExtent(const Pen& pen, const std::string& text);
 
 
-    // Calculates a font's recommended distance between two lines of text (the vertical distance from one line's baseline to
-    // the next line's baseline) in pixels, at a given font scale.
+    // Measures how tall wrapped text is when drawn, from the top of the tallest
+    // glyph's ink to the bottom of the last line's ink, in pixels.
+    //
+    // pen: The pen to measure with. Its font scale is used.
+    // wrappedLines: The text, wrapped with newline delimiters.
+    int GetInkHeight(const Pen& pen, const std::string& wrappedLines);
+
+
+    // Calculates the blank space between two lines of text: from the bottom of
+    // the deepest ink on one line to the top of the tallest ink on the next.
+    //
+    // The credits are placed this far below the quote's ink, so that they're
+    // spaced from the quote the same way the quote's lines are spaced from each
+    // other.
+    //
+    // pen: The pen the text is drawn with. Its font scale is used.
+    // ink: The text's ink, measured by `GetInkExtent()` at the same font scale.
+    int GetLineGap(const Pen& pen, const InkExtent& ink) {
+        return std::max(0, GetLineHeight(*pen.font, pen.fontScale) - ink.ascent - ink.descent);
+    }
+
+
+    // Calculates a font's recommended distance between two lines of text (the
+    // vertical distance from one line's baseline to the next line's baseline) in
+    // pixels, at a given font scale.
+    //
+    // Note: Bookerly has a linegap of 0, so you could just use `pen.fontScale`,
+    // instead, but this function would be necessary for any that have actually
+    // have a linegap value.
     //
     // font: The font whose line spacing is being measured.
-    // fontScale: The font's scale to convert the spacing units from font to pixel.
+    // fontScale: The font's scale to convert the spacing units from font to
+    // pixel.
     //
-    // Returns the font's recommended pixel distance to increase the pen's Y coordinate by to move to the
-    // next line.
+    // Returns the font's recommended pixel distance to increase the pen's Y
+    // coordinate by to move to the next line.
     int GetLineHeight(const stbtt_fontinfo& font, const float& fontScale)
     {
         int ascent, descent, lineGap;
         stbtt_GetFontVMetrics(&font, &ascent, &descent, &lineGap);
         // (ascent - descent) is the height of the font's tallest glyph.
-        // lineGap is the font's recommended spacing between the bottom of one row's descent and the top
-        // of the next row's ascent.
+        // lineGap is the font's recommended spacing between the bottom of one row's
+        // descent and the top of the next row's ascent.
         return static_cast<int>((ascent - descent + lineGap) * fontScale);
     }
 
 
-    // Calculates a line of text's width.
+    // Measures how much room a word takes up when drawn: how far it moves the
+    // pen, and where its ink starts and ends relative to the pen.
     //
-    // pen: 
-    // line: A single line of text, one or more words long.
-    float GetLineWidth(Pen& pen, const std::string& line);
-
+    // pen: A temporary pen that is created and destroyed in FindOptimalPixelHeight().
+    //
+    // Its font changes as delimiters are found.
+    // word: A single word.
+    WordExtent MeasureWord(Pen& pen, const std::string& word);
 
     // Calculates how wide a line of text is when drawn (in whole pixels) from the
     // left edge of the first glyph's ink to the right edge of the last glyph's
     // ink or the pen's final position, whichever is further right.
     //
-    // This can be wider than `GetLineWidth()` because some glyphs (e.g. an
+    // This can be wider than the line's advance width because some glyphs (e.g. an
     // italic "e") draw ink past their advance width.
     //
     // pen: The pen to measure with. Its font changes as delimiters are found, as
-    // in `GetLineWidth()`.
+    // in `MeasureWord()`.
     // line: A single line of text, one or more words long.
     int GetLineInkWidth(Pen& pen, const std::string& line);
 
@@ -352,9 +424,9 @@ class Writer {
     // Shrinks the credits bbox to fit tightly around its text, allowing the quote bbox to be enlarged and fill the blank space.
     //
     // Should be called after the optimal font scale for the credits text has been applied to `pen`, and after that text has been
-    // wrapped (see `FindOptimalPixelHeight` / `WrapText`). Measures the actual rendered width & height of `wrappedLines`
-    // at the credits font scale and uses it to move the top-left corner of the credits bbox's inward so that the bbox's width and
-    // height match the credits text's actual width and height.
+    // wrapped (see `FindOptimalPixelHeight` / `WrapText`). Measures the ink width & height of `wrappedLines` (see
+    // `GetLineInkWidth()` and `GetInkHeight()`) at the credits font scale and uses it to move the top-left corner of the
+    // credits bbox's inward so that the bbox's width and height match the credits text's ink.
     //
     // wrappedLines: The credits text, already wrapped with newline delimiters, measured at `pen`'s current font and font scale.
     //
