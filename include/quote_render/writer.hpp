@@ -202,19 +202,11 @@ class Writer {
     // Returns the text, wrapped with newline delimiters.
     std::string LayoutInBBox(const Row& row);
 
-
-    // Draws text that `LayoutInBBox()` has laid out, with the first line's ink starting at the top of `bbox`.
-    // image: Bitmap of the image to write on.
-    // wrappedLines: The text to draw, as returned by `LayoutInBBox()`. It's drawn at `pen`'s current font scale.
-    void DrawInBBox(std::vector<unsigned char>& image, const std::string& wrappedLines);
-
-
+    
     // A helper to `LayoutInBBox()` that wraps `Writer::text` with the timestring delimiter, or replaces it with an error message if the
     // timestring is missing or is not found in the quote.
     //
     // row: A row from the CSV file.
-    // timestrBegin: output parameter. Index where the first time string delim is found in the text.
-    // timestrEnd: output parameter. Index where the second (last) time string delim is found in the text.
     // text: output parameter. Wraps the quote's substring containing the timestring with the timestring delim, and an error message otherwise.
     void WrapTimestring(const Row& row, std::string& text) {
         size_t timestrBegin = 0, timestrEnd = 0;
@@ -234,16 +226,23 @@ class Writer {
     }
 
 
+    // Draws text that `LayoutInBBox()` has laid out.
+    //
+    // image: Bitmap of the image to write on.
+    // wrappedLines: The text to draw, as returned by `LayoutInBBox()`. It's drawn at `pen`'s current font scale.
+    void DrawInBBox(std::vector<unsigned char>& image, const std::string& wrappedLines);
+
+
     // Draws a word onto the image, one character at a time.
     //
     // image: Bitmap of the image to write on.
     // word: The word to be written.
-    // isLast: `true` if the word is the last word of a line (to skip adding a space after the last word in a line)
+    // isLast: `true` if the word is the last word of a line (to skip adding a space after the last word in a line of text)
     void DrawWord(std::vector<unsigned char>& image, std::string word, bool isLast);
 
 
     // Finds the maximum possible pixel height that can be used for a given
-    // bounding box and determiens how the text should be wrapped to fit in the
+    // bounding box and determines how the text should be wrapped to fit in the
     // bbox horizontally.
     //
     // wrappedLines: output parameter. Stores the text broken up with newline
@@ -259,8 +258,8 @@ class Writer {
     //
     // The fit is measured by ink, the same way `DrawInBBox()` places the text: the first line's baseline is that line's
     // ink ascent below the bbox's top, each line's baseline is one `GetLineHeight()` below the last, and the text ends
-    // where the last line's ink ends. When `reserveLineGap` is `true`, the ink must also end one `GetLineGap()` above
-    // the bbox's bottom, leaving room for the credits below it.
+    // where the last line's ink ends. When `reserveLineGap` is `true`, the last baseline must also be at least one
+    // `GetCreditGap()` above the bbox's bottom, leaving room for the credits below it.
     //
     // pen: A temporary pen that is created and destroyed in `FindOptimalPixelHeight()`.
     // 
@@ -268,8 +267,7 @@ class Writer {
     std::string WrapText(Pen& pen);
 
 
-    // Determines which font and color should be used to write a character. If the
-    // character is a delimiter, an empty string is returned.
+    // Determines which font and color should be used to write a character.
     //
     // pen: A pen to track changes to the character's font and color.
     // character: output parameter. The character whose formatting is to be
@@ -322,14 +320,11 @@ class Writer {
     }
 
 
-    // Calculates a glyph's advance width.
+    // Calculates a glyph's advance width at a given font scale.
     //
     // codepoint: A decoded Unicode codepoint in base 10.
     // font: The font that a pen uses (pen.font) to draw glyphs.
     // fontScale: A pen's font scale (pen.fontScale) to convert from font units to pixel units
-    //
-    // Returns the product of the advance width retrieved from stbtt_GetCodepointHMetrics
-    // and a pen's font scale.
     float getAdvanceWidth( const int& codepoint, const stbtt_fontinfo& font, const float& fontScale)
     {
         int advanceWidth = 0;
@@ -339,12 +334,12 @@ class Writer {
     
 
     // The first line's ascent is used to place its baseline so that its ink
-    // starts at the top of the bbox. Only glyphs that
-    // `Writer::DrawWord()` draws are measured, each in the font it's drawn in, so
-    // formatting delimiters, escape characters, spaces and newlines are skipped.
+    // starts at the top of the bbox. Only glyphs that `Writer::DrawWord()`
+    // draws are measured, each in the font it's drawn in, so formatting
+    // delimiters, escape characters, spaces and newlines are skipped.
     // Delimiter counts are reset before and after measuring.
     //
-    // pen: The pen to measure with. Its font scale is used.
+    // pen: The pen to measure with.
     //
     // text: The text to measure. It can span several lines (e.g. the output of
     // `WrapText()`).
@@ -357,7 +352,7 @@ class Writer {
     // Measures how tall wrapped text is when drawn, from the top of the first
     // line's ink to the bottom of the last line's ink, in pixels.
     //
-    // pen: The pen to measure with. Its font scale is used.
+    // pen: The pen to measure with.
     // wrappedLines: The text, wrapped with newline delimiters.
     int GetInkHeight(const Pen& pen, const std::string& wrappedLines);
 
@@ -365,14 +360,25 @@ class Writer {
     // Calculates the blank space between two lines of text: from the bottom of
     // the deepest ink on one line to the top of the tallest ink on the next.
     //
-    // The credits are placed this far below the quote's ink, so that they're
-    // spaced from the quote the same way the quote's lines are spaced from each
-    // other.
-    //
-    // pen: The pen the text is drawn with. Its font scale is used.
+    // pen: The pen the text is drawn with.
     // ink: The text's ink, measured by `GetInkExtent()` at the same font scale.
     int GetLineGap(const Pen& pen, const InkExtent& ink) {
         return std::max(0, GetLineHeight(*pen.font, pen.fontScale) - ink.ascent - ink.descent);
+    }
+
+
+    // Calculates how far below the quote's last baseline the top of the credits'
+    // ink must be: one `GetLineGap()` below the quote's deepest descender, which
+    // is where the tallest ink of another line of the quote would start.
+    //
+    // The distance is measured from the baseline rather than from the last
+    // line's own ink, so a last line without descenders (e.g. "...inside.")
+    // isn't crowded by the credits.
+    //
+    // pen: The pen the quote is drawn with. Its font scale is used.
+    // ink: The quote's ink, measured by `GetInkExtent()` at the same font scale.
+    int GetCreditGap(const Pen& pen, const InkExtent& ink) {
+        return GetLineGap(pen, ink) + ink.descent;
     }
 
 
@@ -381,7 +387,7 @@ class Writer {
     // pixels, at a given font scale.
     //
     // Note: Bookerly has a linegap of 0, so you could just use `pen.fontScale`,
-    // instead, but this function would be necessary for any that have actually
+    // instead, but this function would be necessary for any fonts that actually
     // have a linegap value.
     //
     // font: The font whose line spacing is being measured.
@@ -409,6 +415,7 @@ class Writer {
     // Its font changes as delimiters are found.
     // word: A single word.
     WordExtent MeasureWord(Pen& pen, const std::string& word);
+
 
     // Calculates how wide a line of text is when drawn (in whole pixels) from the
     // left edge of the first glyph's ink to the right edge of the last glyph's

@@ -283,10 +283,8 @@ std::string Writer::WrapText(Pen& pen)
 
     // pen.y tracks the top of the current line. As in `DrawInBBox()`, each line's baseline is the first
     // line's ink ascent below that, so the first line's ink starts right at the bbox's top.
-    int inkBottomLimit = bbox.bottomRightY;
-    if (reserveLineGap) {
-        inkBottomLimit -= GetLineGap(pen, GetInkExtent(pen, text)); // leave room for the credits one line gap below the text
-    }
+    // With credits below, the last baseline must stay one `GetCreditGap()` above the bbox's bottom.
+    const int creditGap = reserveLineGap ? GetCreditGap(pen, GetInkExtent(pen, text)) : 0;
     int firstLineAscent = 0; // the tallest ink above the first line's baseline, so far
     int lineDescent = 0; // the deepest ink below the current line's baseline
 
@@ -319,7 +317,7 @@ std::string Writer::WrapText(Pen& pen)
             firstLineAscent = std::max(firstLineAscent, wordInk.inkAscent);
         }
         lineDescent = std::max(lineDescent, wordInk.inkDescent);
-        if (pen.y + firstLineAscent + lineDescent > inkBottomLimit) {
+        if (pen.y + firstLineAscent + std::max(lineDescent, creditGap) > bbox.bottomRightY) {
             pen.x = bbox.topLeftX;
             pen.y = bbox.topLeftY;
             return "";
@@ -532,8 +530,8 @@ std::vector<unsigned char> Writer::GenerateQuoteImage(const Row& row, const bool
     quoteBBox.bottomRightX  = static_cast<int>(std::floor(SCREEN_WIDTH * SCALE_MULTIPLIER));
     quoteBBox.bottomRightY  = static_cast<int>(std::floor(SCREEN_HEIGHT * SCALE_MULTIPLIER));
 
-    // Lay out the title of the quote's book and its author. They're drawn after the quote, once
-    // the quote and credits have been centered vertically as one block.
+    // Lay out the title of the quote's book and its author in the bottom right corner. They're drawn
+    // after the quote, once the quote has been centered vertically in the space above them.
     BoundingBox creditBBox;
     std::string creditText, creditLines;
     float creditFontScale = 0.0f;
@@ -551,7 +549,7 @@ std::vector<unsigned char> Writer::GenerateQuoteImage(const Row& row, const bool
         creditText              = text;                 // `LayoutInBBox()` may have replaced it with an error message
         creditBBox              = bbox;
         creditFontScale         = pen.fontScale;
-        quoteBBox.bottomRightY  = creditBBox.topLeftY;  // the quote's fit leaves one line gap above the credits
+        quoteBBox.bottomRightY  = creditBBox.topLeftY;  // the quote's fit leaves one `GetCreditGap()` above the credits
     }
 
     textType        = QUOTE;
@@ -563,26 +561,27 @@ std::vector<unsigned char> Writer::GenerateQuoteImage(const Row& row, const bool
     const std::string quoteLines = LayoutInBBox(row);
     reserveLineGap = false;
 
-    // Shrink the quote's bbox to its ink, then find how much space is left between it and the credits
-    // (or the bottom of the screen) once the quote's line gap is kept free above the credits.
+    // Shrink the quote's bbox to its ink, then find how much space is left below it: down to one
+    // `GetCreditGap()` below its last baseline when there are credits, or to the bottom of the screen.
+    const InkExtent quoteInk = GetInkExtent(pen, quoteLines);
     bbox.bottomRightY = bbox.topLeftY + GetInkHeight(pen, quoteLines);
-    const int lowestInkBottom = includeCredits ? creditBBox.topLeftY - GetLineGap(pen, GetInkExtent(pen, text)) : quoteBBox.bottomRightY;
-    const int spareHeight = std::max(0, lowestInkBottom - bbox.bottomRightY);
+    const int lastBaseline = bbox.bottomRightY - quoteInk.lastLineDescent;
+    const int spareHeight = std::max(0, includeCredits
+        ? creditBBox.topLeftY - GetCreditGap(pen, quoteInk) - lastBaseline
+        : quoteBBox.bottomRightY - bbox.bottomRightY);
 
-    // Center the quote and credits vertically by splitting the spare space evenly above and below them.
+    // Center the quote vertically in the space above the credits by splitting the spare space evenly
+    // above and below it. The credits stay in the bottom right corner.
     const int quoteShift = spareHeight / 2;
     bbox.topLeftY += quoteShift;
     bbox.bottomRightY += quoteShift;
     DrawInBBox(image, quoteLines);
 
     if (includeCredits) {
-        const int creditShift = spareHeight - quoteShift;
         textType                = CREDITS;
         pen.color               = CREDIT_COLOR;
         text                    = creditText;
         bbox                    = creditBBox;
-        bbox.topLeftY          -= creditShift;
-        bbox.bottomRightY      -= creditShift;
         pen.fontScale           = creditFontScale;
 
         DrawInBBox(image, creditLines);
