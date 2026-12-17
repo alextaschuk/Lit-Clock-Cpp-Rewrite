@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cctype>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -75,7 +76,10 @@ InkExtent Writer::GetInkExtent(const Pen& pen, const std::string& text)
     ResetDelimCount();
 
     InkExtent ink;
-    int lineDescent = 0;
+    bool onFirstLine = true;
+    const int noInk = std::numeric_limits<int>::min();
+    int lineDescent = noInk; // stays `noInk` until a glyph on the current line is measured
+
     for (size_t i = 0; i < text.size(); )
     {
         int numBytes;
@@ -84,7 +88,8 @@ InkExtent Writer::GetInkExtent(const Pen& pen, const std::string& text)
         i += numBytes;
 
         if (currChar == CharacterDelimiters().ENDOFLINE) {
-            lineDescent = 0; // a new line starts
+            onFirstLine = false;
+            lineDescent = noInk; // a new line starts
             continue;
         }
 
@@ -98,8 +103,11 @@ InkExtent Writer::GetInkExtent(const Pen& pen, const std::string& text)
         ink.ascent = std::max(ink.ascent, -glyphBox.topLeftY); // topLeftY is -n when the ink starts n px above the baseline
         ink.descent = std::max(ink.descent, glyphBox.bottomRightY); // bottomRightY is n when the ink ends n px below the baseline
         lineDescent = std::max(lineDescent, glyphBox.bottomRightY);
+        if (onFirstLine) {
+            ink.firstLineAscent = std::max(ink.firstLineAscent, -glyphBox.topLeftY);
+        }
     }
-    ink.lastLineDescent = lineDescent;
+    ink.lastLineDescent = (lineDescent == noInk) ? 0 : lineDescent; // can be negative, e.g. when the last line is only a dash
 
     ResetDelimCount();
     return ink;
@@ -112,8 +120,8 @@ int Writer::GetInkHeight(const Pen& pen, const std::string& wrappedLines)
     const int lineCount = static_cast<int>(split(wrappedLines, '\n').size());
 
 
-    // The first baseline is `ink.ascent` below the top, and each line's baseline is one line height below the last.
-    return ink.ascent + (lineCount - 1) * GetLineHeight(*pen.font, pen.fontScale) + ink.lastLineDescent;
+    // The first baseline is the first line's ink ascent below the top, and each line's baseline is one line height below the last.
+    return ink.firstLineAscent + (lineCount - 1) * GetLineHeight(*pen.font, pen.fontScale) + ink.lastLineDescent;
 }
 
 
@@ -138,9 +146,10 @@ WordExtent Writer::MeasureWord(Pen& pen, const std::string& word)
         const int drawX = static_cast<int>(std::lround(extent.advance)) + glyphBox.topLeftX;
         extent.inkLeftOverhang = std::max(extent.inkLeftOverhang, -drawX);
 
-        extent.inkRight = std::max(extent.inkRight, extent.advance + glyphBox.bottomRightX);
-        extent.inkDescent = std::max(extent.inkDescent, glyphBox.bottomRightY);
-        extent.advance += getAdvanceWidth(codepoint, *pen.font, pen.fontScale);
+        extent.inkRight      = std::max(extent.inkRight, extent.advance + glyphBox.bottomRightX);
+        extent.inkAscent     = std::max(extent.inkAscent, -glyphBox.topLeftY);
+        extent.inkDescent    = std::max(extent.inkDescent, glyphBox.bottomRightY);
+        extent.advance      += getAdvanceWidth(codepoint, *pen.font, pen.fontScale);
     }
     return extent;
 }
@@ -272,13 +281,13 @@ std::string Writer::WrapText(Pen& pen)
     std::string wrapped_lines = "";
     std::vector<std::string> words = split(text, ' ');
 
-    // pen.y tracks the top of the current line. As in `DrawInBBox()`, each line's baseline is the
-    // text's ink ascent below that, so the tallest glyph's ink starts right at the bbox's top.
-    const InkExtent textInk = GetInkExtent(pen, text);
+    // pen.y tracks the top of the current line. As in `DrawInBBox()`, each line's baseline is the first
+    // line's ink ascent below that, so the first line's ink starts right at the bbox's top.
     int inkBottomLimit = bbox.bottomRightY;
     if (reserveLineGap) {
-        inkBottomLimit -= GetLineGap(pen, textInk); // leave room for the credits one line gap below the text
+        inkBottomLimit -= GetLineGap(pen, GetInkExtent(pen, text)); // leave room for the credits one line gap below the text
     }
+    int firstLineAscent = 0; // the tallest ink above the first line's baseline, so far
     int lineDescent = 0; // the deepest ink below the current line's baseline
 
 
@@ -306,8 +315,11 @@ std::string Writer::WrapText(Pen& pen)
         }
 
         // Reduce font size if the current line's ink reaches past the bottom of the bbox
+        if (pen.y == bbox.topLeftY) {
+            firstLineAscent = std::max(firstLineAscent, wordInk.inkAscent);
+        }
         lineDescent = std::max(lineDescent, wordInk.inkDescent);
-        if (pen.y + textInk.ascent + lineDescent > inkBottomLimit) {
+        if (pen.y + firstLineAscent + lineDescent > inkBottomLimit) {
             pen.x = bbox.topLeftX;
             pen.y = bbox.topLeftY;
             return "";
@@ -486,7 +498,7 @@ void Writer::DrawInBBox(std::vector<unsigned char>& image, const std::string& wr
 
     ResetDelimCount();
     MovePen(bbox.topLeftX, bbox.topLeftY);
-    pen.y += GetInkExtent(pen, wrappedLines).ascent;
+    pen.y += GetInkExtent(pen, wrappedLines).firstLineAscent;
 
     for (const std::string& line : split(wrappedLines, '\n'))
     {

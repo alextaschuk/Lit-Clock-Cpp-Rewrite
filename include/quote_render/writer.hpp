@@ -19,7 +19,8 @@
 struct InkExtent {
     int ascent = 0;             // The height of the tallest glyph's ink above its baseline.
     int descent = 0;            // The depth of the deepest glyph's ink below its baseline.
-    int lastLineDescent = 0;    // The depth of the deepest ink below the last line's baseline.
+    int firstLineAscent = 0;    // The height of the tallest ink above the first line's baseline.
+    int lastLineDescent = 0;    // The depth of the deepest ink below the last line's baseline (negative if it all ends above it).
 };
 
 
@@ -28,6 +29,7 @@ struct WordExtent {
     float advance = 0.0f;       // How far the pen moves after drawing the word (not counting a space after it).
     float inkRight = 0.0f;      // Where the word's ink ends on the right.
     int inkLeftOverhang = 0;    // How far the word's ink starts left of the pen (0 if it doesn't).
+    int inkAscent = 0;          // The height of the word's tallest ink above the baseline.
     int inkDescent = 0;         // The depth of the word's deepest ink below the baseline.
 };
 
@@ -201,7 +203,7 @@ class Writer {
     std::string LayoutInBBox(const Row& row);
 
 
-    // Draws text that `LayoutInBBox()` has laid out, with the tallest glyph's ink starting at the top of `bbox`.
+    // Draws text that `LayoutInBBox()` has laid out, with the first line's ink starting at the top of `bbox`.
     // image: Bitmap of the image to write on.
     // wrappedLines: The text to draw, as returned by `LayoutInBBox()`. It's drawn at `pen`'s current font scale.
     void DrawInBBox(std::vector<unsigned char>& image, const std::string& wrappedLines);
@@ -255,7 +257,7 @@ class Writer {
     // A helper to `FindOptimalPixelHeight()` that wraps text using a given font scale such that the text's ink doesn't
     // overflow past the bbox's right or bottom edge.
     //
-    // The fit is measured by ink, the same way `DrawInBBox()` places the text: the first line's baseline is the text's
+    // The fit is measured by ink, the same way `DrawInBBox()` places the text: the first line's baseline is that line's
     // ink ascent below the bbox's top, each line's baseline is one `GetLineHeight()` below the last, and the text ends
     // where the last line's ink ends. When `reserveLineGap` is `true`, the ink must also end one `GetLineGap()` above
     // the bbox's bottom, leaving room for the credits below it.
@@ -336,8 +338,8 @@ class Writer {
     }
     
 
-    // The ascent is used to place the first line's baseline so that the tallest
-    // glyph's ink starts at the top of the bbox. Only glyphs that
+    // The first line's ascent is used to place its baseline so that its ink
+    // starts at the top of the bbox. Only glyphs that
     // `Writer::DrawWord()` draws are measured, each in the font it's drawn in, so
     // formatting delimiters, escape characters, spaces and newlines are skipped.
     // Delimiter counts are reset before and after measuring.
@@ -352,8 +354,8 @@ class Writer {
     InkExtent GetInkExtent(const Pen& pen, const std::string& text);
 
 
-    // Measures how tall wrapped text is when drawn, from the top of the tallest
-    // glyph's ink to the bottom of the last line's ink, in pixels.
+    // Measures how tall wrapped text is when drawn, from the top of the first
+    // line's ink to the bottom of the last line's ink, in pixels.
     //
     // pen: The pen to measure with. Its font scale is used.
     // wrappedLines: The text, wrapped with newline delimiters.
