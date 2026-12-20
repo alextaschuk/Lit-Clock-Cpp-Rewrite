@@ -1,14 +1,14 @@
 <h1 align="center">Literary Quote Clock (C++ Rewrite)</h1>
 
 <p align="center">
-    <img src="share/examples/demo.png" alt="A quote from \"Dune\" by Frank Herbert for 12:00 that reads \"The man crawled across a dune top. He was a mote caught in the glare of the noon sun\"" height="300"/>
+    <img src="share/doc/examples/demo.png" alt="A quote from \"Dune\" by Frank Herbert for 12:00 that reads \"The man crawled across a dune top. He was a mote caught in the glare of the noon sun\"" height="300"/>
 </p>
 
-This is a C++ rewrite of my [Literary Quote Clock](https://github.com/alextaschuk/Literary-Quote-Clock), which was originally written in Python. It has all of the Python clock's features, and improves upon several of them.
+This is a C++ rewrite of my [Literary Quote Clock](https://github.com/alextaschuk/Literary-Quote-Clock), which was originally written in Python. It has all of the Python clock's features, and improves upon several of them. All 1,440 minutes of the day have at least one corresponding quote, but many have multiple possible quotes that may be used (one is chosen at random). There are almost 4,000 possible quotes.
 
 - The frame for this clock is a WIP.
 
-<details>
+<details open>
 <summary>Table of Contents</summary>
 
 1. [How to Install/Uninstall the Clock](#how-to-installuninstall-the-clock)
@@ -76,11 +76,22 @@ For documentation on how to manually build and install the image saver and/or cl
 
 ### Simplifying Text Formatting
 
-The Python clock uses some pretty weird text delimiters to make text italic, bold, and to put it on a new line. I'd planned to change the delimiters on that clock to somewhat match Markdown's formatting syntax, but I stopped working on that clock after I began working on this rewrite, so I never got around to it and decided to just implement it here. 
-- For _italic_ text,  `'_'` is used instead of `'◻'`, and **bold** text is delimited by `'*'` is used instead of `'◯'`.
-  - Text can be wrapped with both to make it ***bold and italic***, same as the Python clock.
-- To put text on a newline, `"\n"` can be used (repeatedly to add white space between lines of text). The Python clock uses two newline delimiters : `'␤'`, which is equivalent to '`\n'`, and `'⇇'`, which is equivalent to `"\n\n"`.
-- The rewrite also introduces a new delimiter: `'\'`, which is used as an escape character.
+The Python clock uses some pretty weird text delimiters to make text italic, bold, and to put it on a new line. I'd planned to change the delimiters on that clock to somewhat match Markdown's formatting syntax, but I stopped working on that clock after I began working on this rewrite, so I never got around to it and decided to just implement it here.
+
+*Italic* Text:
+- The C++ Clock uses `'_'`
+- The Python Clock uses `'◻'`
+
+**Bold** Text:
+- The C++ Clock uses `'*'`
+- The Python Clock uses `'◯'`
+
+Newline:
+- The C++ Clock uses`"\n"`
+- The Python clock uses two newline delimiters : `'␤'`, which is equivalent to '`\n'`, and `'⇇'`, which is equivalent to `"\n\n"`.
+
+Escape Character:
+- The C++ rewrite introduces a new delimiter to treat characters as string literals: `'\'`
 
 For more info about text formatting, see [Text Formatting](/dev.md#text-formatting) in [Dev.md](/dev.md).
 
@@ -93,7 +104,7 @@ The original quote rendering program does not add an accurate amount of vertical
 linegap = int(pen.font.getbbox("A")[3] + 4)
 ```
 
-- For an explanation about the reasoning for this workaround, read this: [comment](https://github.com/python-pillow/Pillow/issues/6469#issuecomment-1203036583).
+- For an explanation about the reasoning for this workaround, read this [comment](https://github.com/python-pillow/Pillow/issues/6469#issuecomment-1203036583).
 
 Since stb_truetype _does_ expose a TT font's linegap, it's possible to calculate the font's intended linespace (scaled for px units):
 
@@ -109,7 +120,7 @@ int GetLineHeight(const stbtt_fontinfo& font, const float& fontScale)
 This improves the readability of text, especially for quotes that are several lines long, compared to the workaround for Pillow:
 
 <p align="center">
-    <img src="share/examples/vertical-spacing-comparison.png" height="400"/>
+    <img src="share/doc/examples/vertical-spacing-comparison.png" height="400"/>
 </p>
 
 

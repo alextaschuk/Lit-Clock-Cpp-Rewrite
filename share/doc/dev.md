@@ -22,7 +22,7 @@
 
 Step 1 of [How to Install the Clock](/README.md#how-to-install-the-clock) **must** be completed before the clock can be built.
 
-There are two executable programs in this project: `save_images`, which renders each quote from the CSV into an image file, and `clock`, which generates and displays quotes for each minute. Both executables use the text-rendering pipeline (`src/image_generator`) to render the images.
+There are two executable programs in this project: `save_images`, which renders each quote from the CSV into an image file, and `clock`, which generates and displays quotes for each minute. Both executables use the text-rendering pipeline (`src/quote_render`) to render the images.
 
 The `save_images` executable can be built and ran independently on any device (this is useful for previewing images and debugging). The `clock` executable will only work on an RPi with an IT8951 HAT for the EPD.
 
@@ -107,7 +107,7 @@ More manual work is required to compile the clock without running the install sc
 
     - _Note_: There are other global variables that can be modified to make further changes for the clock (e.g., if you want to change the background color of the clock to black, set `BG_COLOR=0`).
 
-3. Download [`quotes.csv`](https://github.com/alextaschuk/Literary-Quote-Clock/blob/main/quotes.csv) from the Python Clock's repository and place it in `share/`.
+3. Download [`quotes.csv`](https://github.com/alextaschuk/Literary-Quote-Clock/blob/main/quotes.csv) from the Python Clock's repository and place it in ``.
 
 4. Configure the clock (also configures `save_images`):
 
@@ -188,7 +188,7 @@ For example, a `quote` column in the CSV stores:
 Which will be formatted as:
 
 <p align="center">
-    <img src="share/examples/italic-formatting.png" height="400"/>
+    <img src="examples/italic-formatting.png" height="400"/>
 </p>
 
 ### Bold `*` (U+002A, Asterisk)
@@ -203,7 +203,7 @@ Here's an example:
 > This is an example of \*bold\* text.
 
 <p align="center">
-    <img src="share/examples/bold-formatting.png" height="400"/>
+    <img src="examples/bold-formatting.png" height="400"/>
 </p>
 
 ### Italic and Bold
@@ -217,7 +217,7 @@ Here's an example:
 > This is an example of \_\*italic and bold\*\_ text.
 
 <p align="center">
-    <img src="share/examples/italic-bold-formatting.png" height="400"/>
+    <img src="examples/italic-bold-formatting.png" height="400"/>
 </p>
 
 ### Move Text to a New Line `\n` (U+000A, End of Line)
@@ -229,7 +229,7 @@ For example, a `quote` column in the CSV stores:
 > He smiled to himself and went to his office and waited for the telephone call that he knew would come. \nIt came at two o’clock that afternoon.
 
 <p align="center">
-    <img src="share/examples/newline-comparison.png" height="400"/>
+    <img src="examples/newline-comparison.png" height="400"/>
 </p>
 
 This delimiter can be used in succession of itself to add white space between lines of text.
@@ -239,7 +239,7 @@ For example, a `quote` column in the CSV stores:
 > A full one hundred meters down the slope, Kazuo Kiriyama didn't look back. Instead, he glanced down at his watch. \n\nThe second hand had just made its seventh click past five.
 
 <p align="center">
-    <img src="share/examples/double-newline-comparison.png" height="400"/>
+    <img src="examples/double-newline-comparison.png" height="400"/>
 </p>
 
 ### Escape Character `\` (U+005C, Reverse Solidus/Backslash)
@@ -253,5 +253,5 @@ For example, a `quote` column in the CSV stores:
 Which will be formatted as:
 
 <p align="center">
-    <img src="share/examples/escape-formatting.png" height="400"/>
+    <img src="examples/escape-character-formatting.png" height="400"/>
 </p>
