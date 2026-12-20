@@ -24,16 +24,13 @@ SYNC_TIME_SCRIPT="$SCRIPTS_DIR/lib/wait_sync_time.sh"
 
 # Other files
 CLOCK_BINARY="$BUILD_DIR/clock"
+QUOTES_FILE="$SHARE_DIR/quotes.csv"
 
 # Lets the auto-update cron job restart the Pi without a password (see cron.sh).
 REBOOT_SUDOERS_FILE="/etc/sudoers.d/lit-clock-reboot"
 
-# The Python Clock's remote repo (quotes CSV lives here)
-PY_REPO="alextaschuk/Literary-Quote-Clock"
+# The branch of the clock's remote repo that updates are pulled from
 BRANCH="main"
-FILE="quotes.csv"
-QUOTE_URL="https://raw.githubusercontent.com/$PY_REPO/$BRANCH/$FILE"
-SHA_FILE="$SHARE_DIR/$FILE.sha" # hash of the most recent CSV version that was downloaded
 
 #####################
 # Project Functions #
@@ -91,7 +88,7 @@ check_environment() {
     # verify the files that are read/written to during install exist
     local required_file
     local missing_files=()
-    for required_file in "$BUILD_SERVICE" "$CLOCK_SERVICE" "$UPDATE_SCRIPT" "$SYNC_TIME_SCRIPT" "$CMAKE_FILE"; do
+    for required_file in "$BUILD_SERVICE" "$CLOCK_SERVICE" "$UPDATE_SCRIPT" "$SYNC_TIME_SCRIPT" "$CMAKE_FILE" "$QUOTES_FILE"; do
         if [[ ! -f "$required_file" ]]; then
             missing_files+=("$required_file")
         fi
@@ -103,7 +100,7 @@ check_environment() {
     fi
 
     # make sure the necessary tools are present
-    require_tools cmake make g++ git wget curl
+    require_tools cmake make g++ git wget
 
     local min_gxx_version=14 # installed g++ version must be this or above
     local gxx_version

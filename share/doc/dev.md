@@ -102,21 +102,19 @@ More manual work is required to compile the clock without running the install sc
 
     - _Note_: There are other global variables that can be modified to make further changes for the clock (e.g., if you want to change the background color of the clock to black, set `BG_COLOR=0`).
 
-3. Download [`quotes.csv`](https://github.com/alextaschuk/Literary-Quote-Clock/blob/main/quotes.csv) from the Python Clock's repository and place it in ``.
-
-4. Configure the clock (also configures `save_images`):
+3. Configure the clock (also configures `save_images`):
 
     ```sh
     cmake -S . -B build-<debug/release> <flags>
     ```
 
-5. Compile the clock:
+4. Compile the clock:
 
     ```sh
     cmake --build build-<debug/release>
     ```
 
-6. See the next section for how to run the executables.
+5. See the next section for how to run the executables.
 
 ### Running an Executable
 
@@ -141,7 +139,7 @@ Scripts are used for 4 different features:
 - Installing the clock ([install_clock.sh](/scripts/install_clock.sh)).
 - Uninstalling the clock ([uninstall_clock.sh](/scripts/uninstall_clock.sh)).
 - Automatically starting the clock on boot ([`scripts/systemd/`](/scripts/systemd/)).
-- Automatically updating the clock when there are changes to the remote repository or quotes CSV file ([update_clock.sh](/scripts/update_clock.sh)).
+- Automatically updating the clock when there are changes to the remote repository ([update_clock.sh](/scripts/update_clock.sh)).
 
 ---
 
@@ -161,6 +159,6 @@ The clock uses two service scripts to start when the Pi is powered on (or reset)
 
 ---
 
-The install script configures a cron job which runs the update script daily at 04:00. The script pulls any changes from the clock's remote repo and updates the CSV file containing all of the clock's quotes (which is stored in the Python Clock's repo) when necessary. 
+The install script configures a cron job which runs the update script daily at 04:00. The script pulls any changes from the clock's remote repo and restarts the Pi if anything changed.
 
 - The update script's logs are stored at `Lit-Clock-Cpp-Rewrite/scripts/update_clock.log`.

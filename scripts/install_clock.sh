@@ -63,11 +63,30 @@ print_banner() {
     echo "││││  jubba cloak, his    ┊ Wisps of sandy hair  ││││ "
     echo "││││  skin bare to the    ┊ protruded from it... ││││ "
     echo "││││                      ┊                      ││││ "
-    echo "││││  ⊃∪∩ϵ                ┊     Frank Herbert    ││││ "
+    echo "││││       ᑐ ᑌ ᑎ ᕮ        ┊     Frank Herbert    ││││ "
     echo "││││_____________________ ┊ _____________________││││ "
     echo "││╱══════════════════════╲┊╱══════════════════════╲││ "
     echo "╰╰━━━━━━━━━━━━━━━━━━━━━━╺___╸━━━━━━━━━━━━━━━━━━━━━━╯╯ "
     echo ""
+
+    #echo "    ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁   ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁     "
+    #echo "╭─╱│ 176     ═══◊═══     ╲ ╱      ═══◊═══    177 │╲─╮ "
+    #echo "││││                      ┊                      ││││ "
+    #echo "││││  The man crawled     ┊ heat through the     ││││ "
+    #echo "││││  across a dune top.  ┊ tatters. The hood    ││││ "
+    #echo "││││  He was a mote       ┊ had been ripped from ││││ "
+    #echo "││││  caught in the glare ┊ the cloak, but the   ││││ "
+  #printf '││││  of the \e[1mnoon\e[0m sun. He ┊ man had fashioned a  ││││\n'
+    #echo "││││  was dressed only in ┊ turban from a torn   ││││ "
+    #echo "││││  torn remnants of a  ┊ strip of cloth.      ││││ "
+    #echo "││││  jubba cloak, his    ┊ Wisps of sandy hair  ││││ "
+    #echo "││││  skin bare to the    ┊ protruded from it... ││││ "
+    #echo "││││                      ┊                      ││││ "
+    #echo "││││         ⊃∪∩ϵ         ┊     Frank Herbert    ││││ "
+    #echo "││││_____________________ ┊ _____________________││││ "
+    #echo "││╱══════════════════════╲┊╱══════════════════════╲││ "
+    #echo "╰╰━━━━━━━━━━━━━━━━━━━━━━╺___╸━━━━━━━━━━━━━━━━━━━━━━╯╯ "
+    #echo ""
 
     echo "             ┌──────────────────────────┐"
     echo "             │Literary Quote Clock Setup│"
@@ -203,7 +222,6 @@ source "$I_SCRIPT_DIR/lib/common.sh"
 source "$I_SCRIPT_DIR/lib/configure.sh"
 source "$I_SCRIPT_DIR/lib/cron.sh"
 source "$I_SCRIPT_DIR/lib/dependencies.sh"
-source "$I_SCRIPT_DIR/lib/quotes.sh"
 source "$I_SCRIPT_DIR/lib/services.sh"
 source "$I_SCRIPT_DIR/lib/user_config.sh"
 
@@ -211,17 +229,16 @@ source "$I_SCRIPT_DIR/lib/user_config.sh"
 main() {
     check_environment # common.sh
 
-
-
     get_user_config             # user_config.sh
     install_dependencies        # dependencies.sh
     configure_clock             # configure.sh
-    install_quotes_csv          # quotes.sh
     create_clock_cron_job       # cron.sh
     allow_passwordless_reboot   # cron.sh
     install_systemd_services    # services.sh
 
     echo ""
+
+    # TODO: Print uninstall command dynmically according to user's cwd.
     echo "Clock setup complete. To uninstall, run bash scripts/uninstall_clock.sh. For more information, visit https://github.com/alextaschuk/Lit-Clock-Cpp-Rewrite."
 }
 
