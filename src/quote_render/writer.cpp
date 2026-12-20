@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cctype>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -35,8 +36,9 @@ int Writer::SerializeRow(const std::string& csvRow, const size_t& lineNum, Row& 
     std::string missing;
     for (size_t i = 1; i < splitRow.size(); ++i)
     {
-        if (splitRow[i].empty())
+        if (splitRow[i].empty()) {
             missing += (missing.empty() ? "" : ", ") + std::string(columnNames[i]);
+        }
     }
     if (!missing.empty()) {
         spdlog::warn("Row {} was skipped because it is missing values for {}.", lineNum, missing);
@@ -68,12 +70,16 @@ int Writer::SerializeRow(const std::string& csvRow, const size_t& lineNum, Row& 
 }
 
 
-int Writer::GetInkAscent(const std::string& text)
+InkExtent Writer::GetInkExtent(const Pen& pen, const std::string& text)
 {
     Pen measuringPen = pen;
     ResetDelimCount();
 
-    int ascent = 0;
+    InkExtent ink;
+    bool onFirstLine = true;
+    const int noInk = std::numeric_limits<int>::min();
+    int lineDescent = noInk; // stays `noInk` until a glyph on the current line is measured
+
     for (size_t i = 0; i < text.size(); )
     {
         int numBytes;
@@ -81,45 +87,71 @@ int Writer::GetInkAscent(const std::string& text)
         std::string currChar = text.substr(i, numBytes);
         i += numBytes;
 
-        // Text is split into lines and words before it's drawn, so spaces and newlines never reach FormatChar().
-        if (currChar == " " || currChar == CharacterDelimiters().ENDOFLINE)
+        if (currChar == CharacterDelimiters().ENDOFLINE) {
+            onFirstLine = false;
+            lineDescent = noInk; // a new line starts
             continue;
+        }
 
-        if (FormatChar(measuringPen, currChar).empty())
-            continue; // a delimiter or escape character, which isn't drawn
+        // Text is split into lines and words before it's drawn, so spaces never reach FormatChar().
+        if (currChar == " " || FormatChar(measuringPen, currChar).empty()) {
+            continue;
+        }
 
         BoundingBox glyphBox;
         stbtt_GetCodepointBitmapBox(measuringPen.font, codepoint, measuringPen.fontScale, measuringPen.fontScale, &glyphBox.topLeftX, &glyphBox.topLeftY, &glyphBox.bottomRightX, &glyphBox.bottomRightY);
-        ascent = std::max(ascent, -glyphBox.topLeftY); // topLeftY is -n when the ink starts n px above the baseline
+        ink.ascent = std::max(ink.ascent, -glyphBox.topLeftY); // topLeftY is -n when the ink starts n px above the baseline
+        ink.descent = std::max(ink.descent, glyphBox.bottomRightY); // bottomRightY is n when the ink ends n px below the baseline
+        lineDescent = std::max(lineDescent, glyphBox.bottomRightY);
+        if (onFirstLine) {
+            ink.firstLineAscent = std::max(ink.firstLineAscent, -glyphBox.topLeftY);
+        }
     }
+    ink.lastLineDescent = (lineDescent == noInk) ? 0 : lineDescent; // can be negative, e.g. when the last line is only a dash
 
     ResetDelimCount();
-    return ascent;
+    return ink;
 }
 
 
-float Writer::GetLineWidth(Pen& pen, const std::string& line)
+int Writer::GetInkHeight(const Pen& pen, const std::string& wrappedLines)
 {
-    if (line.size() == 0)
-        return 0;
+    const InkExtent ink = GetInkExtent(pen, wrappedLines);
+    const int lineCount = static_cast<int>(split(wrappedLines, '\n').size());
 
-    float lineWidth = 0.0f;
-    for (size_t i = 0; i < line.size(); )
+
+    // The first baseline is the first line's ink ascent below the top, and each line's baseline is one line height below the last.
+    return ink.firstLineAscent + (lineCount - 1) * GetLineHeight(*pen.font, pen.fontScale) + ink.lastLineDescent;
+}
+
+
+WordExtent Writer::MeasureWord(Pen& pen, const std::string& word)
+{
+    WordExtent extent;
+    for (size_t i = 0; i < word.size(); )
     {
         int numBytes;
-        int codepoint = decodeUTF8(line, i, numBytes);
-        std::string currChar = line.substr(i, numBytes);
-        std::string character = ""; // TODO: change currChar to output param in FormatChar
-
-        character = FormatChar(pen, currChar);
+        int codepoint = decodeUTF8(word, i, numBytes);
+        std::string character = FormatChar(pen, word.substr(i, numBytes));
         i += numBytes;
 
-        if (character.empty())
+        if (character.empty()) {
             continue;
+        }
 
-        lineWidth += getAdvanceWidth(codepoint, *pen.font, pen.fontScale);
+        BoundingBox glyphBox;
+        stbtt_GetCodepointBitmapBox(pen.font, codepoint, pen.fontScale, pen.fontScale, &glyphBox.topLeftX, &glyphBox.topLeftY, &glyphBox.bottomRightX, &glyphBox.bottomRightY);
+
+        // `DrawWord()` moves the pen right when a glyph's ink would start left of the bbox, which can only happen at the start of a line.
+        const int drawX = static_cast<int>(std::lround(extent.advance)) + glyphBox.topLeftX;
+        extent.inkLeftOverhang = std::max(extent.inkLeftOverhang, -drawX);
+
+        extent.inkRight      = std::max(extent.inkRight, extent.advance + glyphBox.bottomRightX);
+        extent.inkAscent     = std::max(extent.inkAscent, -glyphBox.topLeftY);
+        extent.inkDescent    = std::max(extent.inkDescent, glyphBox.bottomRightY);
+        extent.advance      += getAdvanceWidth(codepoint, *pen.font, pen.fontScale);
     }
-    return lineWidth;
+    return extent;
 }
 
 
@@ -134,8 +166,9 @@ int Writer::GetLineInkWidth(Pen& pen, const std::string& line)
         std::string character = FormatChar(pen, line.substr(i, numBytes));
         i += numBytes;
 
-        if (character.empty())
+        if (character.empty()) {
             continue;
+        }
 
         BoundingBox glyphBox;
         stbtt_GetCodepointBitmapBox(pen.font, codepoint, pen.fontScale, pen.fontScale, &glyphBox.topLeftX, &glyphBox.topLeftY, &glyphBox.bottomRightX, &glyphBox.bottomRightY);
@@ -154,31 +187,31 @@ int Writer::GetLineInkWidth(Pen& pen, const std::string& line)
 
 void Writer::ResizeCreditBbox(const std::string& wrappedLines)
 {
-    int linesHeight = 0, longestLineWidth = 0;
+    const int inkHeight = GetInkHeight(pen, wrappedLines); // (also resets the delimiter counts)
+
+    int longestLineWidth = 0;
     for (const std::string& line : split(wrappedLines, '\n'))
     {
-        linesHeight += GetLineHeight(*pen.font, pen.fontScale);
         longestLineWidth = std::max(longestLineWidth, GetLineInkWidth(pen, line));
     }
+
+    ResetDelimCount();
     
     bbox.topLeftX = bbox.bottomRightX - longestLineWidth;
-    bbox.topLeftY = bbox.bottomRightY - linesHeight;
+    bbox.topLeftY = bbox.bottomRightY - inkHeight;
 }
 
 
 std::string Writer::FormatChar(Pen& pen, std::string character)
 {
-    if (pen.pendingEscape)
+    if (pen.pendingEscape) {
         pen.pendingEscape = false;
-    else if (character == CharacterDelimiters().ENDOFLINE)
+    } else if (character == CharacterDelimiters().ENDOFLINE) {
         return ""; // \n dealt with in Writer::FormatWord()
-    else if (character == "\\")
-    {
+    } else if (character == "\\") {
         pen.pendingEscape = true;
         character = "";
-    }
-    else if (auto* delim = FindDelimiter(character))
-    {
+    } else if (auto* delim = FindDelimiter(character)) {
         ++delim->count;
         character = "";
     }
@@ -193,7 +226,7 @@ std::string Writer::FormatChar(Pen& pen, std::string character)
     } else if (boldActive) {
         pen.font = &fonts.bold;
         pen.color = timeActive ? TIME_COLOR : QUOTE_COLOR;
-    } else if (timeActive) {
+    } else if (timeActive) { // TODO: make this the first check since it's the 2nd most likely option (1st is the last else branch. this is like 0.0001% faster)
         pen.font = &fonts.bold;
         pen.color = TIME_COLOR;
     } else {
@@ -225,19 +258,21 @@ void Writer::FormatWord(Pen& pen, std::string word, std::string& lines, float wo
         ++newlineCount;
     }
  
-    if (newlineCount > 0)
-    {
+    if (newlineCount > 0) {
         pen.x = bbox.topLeftX;
-        for (size_t i = 0; i < newlineCount; ++i) 
+        for (size_t i = 0; i < newlineCount; ++i)
+        {
             pen.y += GetLineHeight(*pen.font, pen.fontScale);
+        }
     }
     
     if (pen.x + wordLength > bbox.bottomRightX) {
         pen.x = bbox.topLeftX;
         pen.y += GetLineHeight(*pen.font, pen.fontScale);
         lines += eolDelim + word;
-    } else
+    } else {
         lines += (!lines.empty()) ? " " + word : word;
+    }
 }
 
 
@@ -246,31 +281,53 @@ std::string Writer::WrapText(Pen& pen)
     std::string wrapped_lines = "";
     std::vector<std::string> words = split(text, ' ');
 
+    // pen.y tracks the top of the current line. As in `DrawInBBox()`, each line's baseline is the first
+    // line's ink ascent below that, so the first line's ink starts right at the bbox's top.
+    // With credits below, the last baseline must stay one `GetCreditGap()` above the bbox's bottom.
+    const int creditGap = reserveLineGap ? GetCreditGap(pen, GetInkExtent(pen, text)) : 0;
+    int firstLineAscent = 0; // the tallest ink above the first line's baseline, so far
+    int lineDescent = 0; // the deepest ink below the current line's baseline
+
+
     for (size_t i = 0; i < words.size(); ++i)
     {
-        const std::string& currWord= words[i];
-        float currWordLength = GetLineWidth(pen, currWord);
+        const std::string& currWord = words[i];
+        const WordExtent wordInk = MeasureWord(pen, currWord);
 
-        // A single word cannot be longer than the bbox's width.
-        if (currWordLength >= bbox.bottomRightX - bbox.topLeftX)
-        {
+        // A single word's ink cannot be wider than the bbox.
+        if (bbox.topLeftX + wordInk.inkLeftOverhang + wordInk.inkRight > bbox.bottomRightX) {
             pen.x = bbox.topLeftX;
             pen.y = bbox.topLeftY;
             return "";
         }
 
-        if (i != words.size() - 1) // Add the length of a space after each word (except for the last)
-            currWordLength += getAdvanceWidth(' ', *pen.font, pen.fontScale);
+        // Move the word to a new line if its ink would pass the bbox's right edge.
+        const int lineTop = pen.y;
+        FormatWord(pen, currWord, wrapped_lines, wordInk.inkRight);
+        if (pen.y != lineTop) {
+            lineDescent = 0;
+        }
 
-        FormatWord(pen, currWord, wrapped_lines, currWordLength);
-        pen.x += currWordLength;
+        if (pen.x == bbox.topLeftX) {
+            pen.x += wordInk.inkLeftOverhang; // as `DrawWord()` does when a line's first glyph's ink starts left of the bbox
+        }
 
-        int lineHeight = GetLineHeight(*pen.font, pen.fontScale);
-        if (pen.y + lineHeight > bbox.bottomRightY)
-        { // Current wrapping writes past text's bbox. Need to reduce font size.
+        // Reduce font size if the current line's ink reaches past the bottom of the bbox
+        if (pen.y == bbox.topLeftY) {
+            firstLineAscent = std::max(firstLineAscent, wordInk.inkAscent);
+        }
+        lineDescent = std::max(lineDescent, wordInk.inkDescent);
+        if (pen.y + firstLineAscent + std::max(lineDescent, creditGap) > bbox.bottomRightY) {
             pen.x = bbox.topLeftX;
             pen.y = bbox.topLeftY;
             return "";
+        }
+
+        pen.x += wordInk.advance;
+
+        // Add the length of a space after each word (except for the last)
+        if (i != words.size() - 1) {
+            pen.x += getAdvanceWidth(' ', *pen.font, pen.fontScale);
         }
     }
 
@@ -295,18 +352,21 @@ float Writer::FindOptimalPixelHeight(std::string& wrappedLines)
         tempPen.fontScale = stbtt_ScaleForPixelHeight(&fonts.regular, mid);
         
         std::string wrappedText = WrapText(tempPen);
-        if (!wrappedText.empty()) { // Text fits, try a larger font scale
+        if (!wrappedText.empty()) {
+            // Text fits; try a larger font scale
             optimalPixelHeight = mid;
             min = mid + 1;
             wrappedLines = wrappedText;
-        } else
+        } else {
             max = mid - 1; // Text didn't fit
+        }
     }
 
-    if (optimalPixelHeight > 0 && wrappedLines.size() > 0)
+    if (optimalPixelHeight > 0 && wrappedLines.size() > 0) {
         return optimalPixelHeight;
+    }
     
-    return 0; // text doesn't fit in bbox
+    return 0; // text can't fit in the bbox, error message should be printed
 }
 
 
@@ -320,8 +380,9 @@ void Writer::DrawWord(std::vector<unsigned char>& image, std::string word, bool 
         std::string currCharacter = FormatChar(pen, currChar);
 
         i += numBytes; 
-        if (currCharacter.empty())
+        if (currCharacter.empty()) {
             continue;
+        }
         
         // We get a bbox around a glyph's rendered ink, relative to the its origin
         // (which is the pen's x and y coord). pen.x/pen.y track where the cursor is
@@ -341,15 +402,13 @@ void Writer::DrawWord(std::vector<unsigned char>& image, std::string word, bool 
 
         // Handle the case when a glyph's ink starts outside the left of or above the image's bounding box.
         // Necessary since glyphWidth and glyphHeight can be negative.
-        if (drawX < bbox.topLeftX)
-        {
+        if (drawX < bbox.topLeftX) {
             int shiftX = bbox.topLeftX - drawX;
             pen.x += shiftX; // move the pen right so that the glyph fits.
             drawX += shiftX;
         }
 
-        if (drawY < bbox.topLeftY)
-        {
+        if (drawY < bbox.topLeftY) {
             int shiftY = bbox.topLeftY - drawY;
             pen.y += shiftY; // move the pen down so that the glyph fits.
             drawY += shiftY;
@@ -390,11 +449,14 @@ void Writer::DrawWord(std::vector<unsigned char>& image, std::string word, bool 
         pen.x += getAdvanceWidth(codepoint, *pen.font, pen.fontScale);
     }
         
-    if (!isLast) // Add the length of a space after each word (except for the last)
+    // Add the length of a space after each word (except for the last)
+    if (!isLast) {
         pen.x += getAdvanceWidth(' ', *pen.font, pen.fontScale);
+    }
 
+    // Reset delimiters whose wrapping is complete.
     for (Delimiter &delim : charDelimiters)
-    { // Reset delimiters whose wrapping is complete.
+    {
         if (delim.count == 2) {
             delim.count = 0;
             pen.font = &fonts.regular;
@@ -403,16 +465,16 @@ void Writer::DrawWord(std::vector<unsigned char>& image, std::string word, bool 
 }
 
 
-void Writer::WriteInBBox(std::vector<unsigned char>& image, const Row& row)
+std::string Writer::LayoutInBBox(const Row& row)
 {
     // wrap the timestring with "|" so that it can be found again when writing the quote.
-    if (textType == QUOTE)
+    if (textType == QUOTE) {
         WrapTimestring(row, text);
+    }
 
     std::string wrappedLines;
     float optimalPixelHeight = FindOptimalPixelHeight(wrappedLines);
-    if (optimalPixelHeight == 0)
-    {
+    if (optimalPixelHeight == 0) {
         const std::string errMsg = std::format("Text starting with \"{}...\" cannot fit inside of its bbox.", text.substr(0,50));
         spdlog::warn("{}", errMsg);
         text = std::format("*Error*: {}", errMsg);
@@ -420,13 +482,21 @@ void Writer::WriteInBBox(std::vector<unsigned char>& image, const Row& row)
     }
     pen.fontScale = stbtt_ScaleForPixelHeight(&fonts.regular, optimalPixelHeight);
 
-    // Resize the credit bbox to optimize the quote bbox's size.
-    if (textType == CREDITS)
+    // Shrink credit bbox around credit text to maximize quote bbox's size.
+    if (textType == CREDITS) {
         ResizeCreditBbox(wrappedLines);
+    }
+
+    return wrappedLines;
+}
+
+
+void Writer::DrawInBBox(std::vector<unsigned char>& image, const std::string& wrappedLines)
+{
 
     ResetDelimCount();
-    ResetPen(bbox.topLeftX, bbox.topLeftY);
-    pen.y += GetInkAscent(wrappedLines);
+    MovePen(bbox.topLeftX, bbox.topLeftY);
+    pen.y += GetInkExtent(pen, wrappedLines).firstLineAscent;
 
     for (const std::string& line : split(wrappedLines, '\n'))
     {
@@ -442,7 +512,7 @@ void Writer::WriteInBBox(std::vector<unsigned char>& image, const Row& row)
         pen.y += GetLineHeight(*pen.font, pen.fontScale); // move to the next line and continue drawing
     }
 
-    ResetPen(bbox.topLeftX, bbox.topLeftY);
+    MovePen(bbox.topLeftX, bbox.topLeftY);
     ResetDelimCount();
 }
 
@@ -460,8 +530,13 @@ std::vector<unsigned char> Writer::GenerateQuoteImage(const Row& row, const bool
     quoteBBox.bottomRightX  = static_cast<int>(std::floor(SCREEN_WIDTH * SCALE_MULTIPLIER));
     quoteBBox.bottomRightY  = static_cast<int>(std::floor(SCREEN_HEIGHT * SCALE_MULTIPLIER));
 
-    if (includeCredits)
-    { // draw the title of the quote's book and its author
+    // Lay out the title of the quote's book and its author in the bottom right corner. They're drawn
+    // after the quote, once the quote has been centered vertically in the space above them.
+    BoundingBox creditBBox;
+    std::string creditText, creditLines;
+    float creditFontScale = 0.0f;
+
+    if (includeCredits) {
         textType            = CREDITS;
         pen.color           = CREDIT_COLOR;
         text                = "_" + row.title + "_, " + "\n" + row.author; // e.g. "_Dune_, \nFrank Herbert"
@@ -470,15 +545,47 @@ std::vector<unsigned char> Writer::GenerateQuoteImage(const Row& row, const bool
         bbox.bottomRightX   = static_cast<int>(std::floor(SCREEN_WIDTH * SCALE_MULTIPLIER));
         bbox.bottomRightY   = static_cast<int>(std::floor(SCREEN_HEIGHT * SCALE_MULTIPLIER));
         
-        WriteInBBox(image, row);
-        quoteBBox.bottomRightY = static_cast<int>(std::floor(bbox.topLeftY * SCALE_MULTIPLIER));
+        creditLines             = LayoutInBBox(row);
+        creditText              = text;                 // `LayoutInBBox()` may have replaced it with an error message
+        creditBBox              = bbox;
+        creditFontScale         = pen.fontScale;
+        quoteBBox.bottomRightY  = creditBBox.topLeftY;  // the quote's fit leaves one `GetCreditGap()` above the credits
     }
 
-    textType    = QUOTE;
-    pen.color   = QUOTE_COLOR;
-    text        = row.quote;
-    bbox        = quoteBBox;
+    textType        = QUOTE;
+    pen.color       = QUOTE_COLOR;
+    text            = row.quote;
+    bbox            = quoteBBox;
+    reserveLineGap  = includeCredits;
 
-    WriteInBBox(image, row);
+    const std::string quoteLines = LayoutInBBox(row);
+    reserveLineGap = false;
+
+    // Shrink the quote's bbox to its ink, then find how much space is left below it: down to one
+    // `GetCreditGap()` below its last baseline when there are credits, or to the bottom of the screen.
+    const InkExtent quoteInk = GetInkExtent(pen, quoteLines);
+    bbox.bottomRightY = bbox.topLeftY + GetInkHeight(pen, quoteLines);
+    const int lastBaseline = bbox.bottomRightY - quoteInk.lastLineDescent;
+    const int spareHeight = std::max(0, includeCredits
+        ? creditBBox.topLeftY - GetCreditGap(pen, quoteInk) - lastBaseline
+        : quoteBBox.bottomRightY - bbox.bottomRightY);
+
+    // Center the quote vertically in the space above the credits by splitting the spare space evenly
+    // above and below it. The credits stay in the bottom right corner.
+    const int quoteShift = spareHeight / 2;
+    bbox.topLeftY += quoteShift;
+    bbox.bottomRightY += quoteShift;
+    DrawInBBox(image, quoteLines);
+
+    if (includeCredits) {
+        textType                = CREDITS;
+        pen.color               = CREDIT_COLOR;
+        text                    = creditText;
+        bbox                    = creditBBox;
+        pen.fontScale           = creditFontScale;
+
+        DrawInBBox(image, creditLines);
+    }
+
     return image;
 }
