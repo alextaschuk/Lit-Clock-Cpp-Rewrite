@@ -1,9 +1,6 @@
 build-debug/
 build-release/
 images/
-waveshare/
-
-share/quotes.csv
 
 .DS_Store
 .cache

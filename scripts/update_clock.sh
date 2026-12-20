@@ -1,16 +1,7 @@
 #!/bin/bash
 ##################################################
-# Pull changes from the remote repo's main branch.
-#
-# Since the Python Clock is where the most
-# up-to-date version of the quotes CSV file lives,
-# the hash of the most recent CSV on the Python
-# Clock's repo is compared against the its last
-# recorded hash on the RPi. If the hashes don't
-# match (changes have been pushed to the CSV since
-# the last check), download the CSV and overwrite the
-# current local version, then update the file to
-# use the CPP formatting delimiters.
+# Pull changes from the remote repo's main branch
+# and restart the RPi if anything changed.
 ##################################################
 
 set -euo pipefail # exit the script if a command fails at any point.
@@ -21,7 +12,6 @@ REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)" # script must be at the top of the scri
 ROOT="$REPO_DIR"
 
 source "$SCRIPT_DIR/lib/common.sh"
-source "$SCRIPT_DIR/lib/quotes.sh"
 
 
 echo -e "\n\n$(date): Begin clock's update script."
@@ -116,9 +106,8 @@ check_remote_repo() {
 
 main() {
     check_remote_repo
-    update_csv
 
-    if [[ "$REPO_UPDATED" == true || "$CSV_UPDATED" == true ]]; then
+    if [[ "$REPO_UPDATED" == true ]]; then
         restart_pi
     else
         log 1 "No updates found, so a restart isn't required."
