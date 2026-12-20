@@ -19,6 +19,7 @@ This is a C++ rewrite of my [Literary Quote Clock](https://github.com/alextaschu
     1. [Simplifying Text Formatting](#simplifying-text-formatting)
     2. [Accurate Linespacing for Rendered Quotes](#accurate-linespacing-for-rendered-quotes)
     3. [Optimizing Waveshare's Display Driver](#optimizing-waveshares-display-driver)
+3. [Other Notes](#other-notes)
 
 </details>
 
@@ -161,3 +162,32 @@ The table below shows the average timings to upload 10 4bpp images to the IT8951
 
 
 ### Image Rendering Speed
+The C++ quote renderer generates images a lot faster than the Python version.
+- TODO: benchmark this
+
+## Other Notes
+
+As I find quotes in the books I read in my free time, I add them to the CSV file (see [my-quotes.csv](./share/doc/my-quotes.csv) for all of the quotes I have found).
+
+| Title                          | Author               | Number of Quotes |
+| ------------------------------ | -------------------- | ---------------- |
+| Battle Royale                  | Koshun Takami        | 59               |
+| Stoner                         | John Williams        | 23               |
+| All Quiet on the Western Front | Erich Maria Remarque | 20               |
+| In Cold Blood                  | Truman Capote        | 84               |
+| The Road                       | Cormac McCarthy      | 7                |
+| Butcher’s Crossing             | John Williams        | 16               |
+| The Great Gatsby               | F. Scott Fitzgerald  | 51               |
+| Before the Coffee Gets Cold    | Toshikazu Kawaguchi  | 8                |
+| Dungeon Crawler Carl           | Matt Dinniman        | 6                |
+| Carl’s Doomsday Scenario       | Matt Dinniman        | 2                |
+| Dune                           | Frank Herbert        | 4                |
+| Dune Messiah                   | Frank Herbert        | 3                |
+| Children of Dune               | Frank Herbert        | 16               |
+| God Emperor of Dune            | Frank Herbert        | 10               |
+| Heretics of Dune               | Frank Herbert        | 11               |
+| Chapterhouse: Dune             | Frank Herbert        | 6                |
+| Augustus                       | John Williams        | 8                |
+|                                | Total                | 334              |
+
+- *Note*: Some quotes contain more than one time string, so the third column represents the total quotes used from each book, not the number of unique quotes.
