@@ -1,7 +1,8 @@
 # Developer Info
+All documentation about adding and editing quotes (criteria to add a quote, text formatting, etc.) can be found on the repo's [wiki](https://github.com/alextaschuk/Lit-Clock-Cpp-Rewrite/wiki#).
 
 ## Table of Contents
-<details>
+<details open>
 <summary>Click to View</summary>
 
 1. [Creating a Build Manually](#creating-a-build-manually)
@@ -9,12 +10,6 @@
     2. [Configuring a Build](#configuring-a-build)
     3. [Running an Executable](#running-an-executable)
 2. [Scripts](#scripts)
-3. [Text Formatting](#text-formatting)
-    1. [_Italic Text_](#italic-_-u005f-low-lineunderscore)
-    2. [**Bold Text**](#bold--u002a-asterisk)
-    3. [***Italic and Bold Text***](#italic-and-bold)
-    4. [Move Text to a New Line](#move-text-to-a-new-line-n-u000a-end-of-line)
-    5. [Escape Character](#escape-character--u005c-reverse-solidusbackslash)
 
 </details>
 
@@ -169,89 +164,3 @@ The clock uses two service scripts to start when the Pi is powered on (or reset)
 The install script configures a cron job which runs the update script daily at 04:00. The script pulls any changes from the clock's remote repo and updates the CSV file containing all of the clock's quotes (which is stored in the Python Clock's repo) when necessary. 
 
 - The update script's logs are stored at `Lit-Clock-Cpp-Rewrite/scripts/update_clock.log`.
-
-
-## Text Formatting
-
-In some instances, it may be worth preserving a quote's original formatting. Text can be formatted by wrapping one or more characters with a formatting delimiter.
-
-
-### Italic `_` (U+005F, Low Line/Underscore)
-
-Wrap text with this character to _italicize_ it.
-- This may be combined with the bold delimiter to make the text ***italic and bold***.
-
-For example, a `quote` column in the CSV stores:
-
-> Henry held out his hand for the note, which Victoria gave over in exchange for a Sweet Caporal. There were only four words: \_Tomorrow morning. 2 o’clock\_.
-
-Which will be formatted as:
-
-<p align="center">
-    <img src="examples/italic-formatting.png" height="400"/>
-</p>
-
-### Bold `*` (U+002A, Asterisk)
-
-Wrap text with this character to **bold** it.
-- This may be combined with the bold delimiter to make the text ***italic and bold***.
-
-There aren't any quotes yet where the bold delimiter has been needed, but I have added it as an option for future quotes. It is also used when an error message is printed to the screen.
-
-Here's an example: 
-
-> This is an example of \*bold\* text.
-
-<p align="center">
-    <img src="examples/bold-formatting.png" height="400"/>
-</p>
-
-### Italic and Bold
-
-Text can be wrapped with both the italic and bold delimiters to make it ***italic and bold***.
-
-There aren't any quotes yet where the bold delimiter has been needed, but I have added it as an option for future quotes.
-
-Here's an example:
-
-> This is an example of \_\*italic and bold\*\_ text.
-
-<p align="center">
-    <img src="examples/italic-bold-formatting.png" height="400"/>
-</p>
-
-### Move Text to a New Line `\n` (U+000A, End of Line)
-
-Any succeeding characters in a word after this character are put on a new line.
-
-For example, a `quote` column in the CSV stores:
-
-> He smiled to himself and went to his office and waited for the telephone call that he knew would come. \nIt came at two o’clock that afternoon.
-
-<p align="center">
-    <img src="examples/newline-comparison.png" height="400"/>
-</p>
-
-This delimiter can be used in succession of itself to add white space between lines of text.
-
-For example, a `quote` column in the CSV stores:
-
-> A full one hundred meters down the slope, Kazuo Kiriyama didn't look back. Instead, he glanced down at his watch. \n\nThe second hand had just made its seventh click past five.
-
-<p align="center">
-    <img src="examples/double-newline-comparison.png" height="400"/>
-</p>
-
-### Escape Character `\` (U+005C, Reverse Solidus/Backslash)
-
-Add this character before a formatting delimiter to render the literal version of it.
-
-For example, a `quote` column in the CSV stores:
-
-> “I will be a sonofa\\\*\\\*\\\*\\\*h if he ain’t in here at eleven-thirty at night, fartin’ around in the dark with a pair of scissors and a paper sack.”
-
-Which will be formatted as:
-
-<p align="center">
-    <img src="examples/escape-character-formatting.png" height="400"/>
-</p>

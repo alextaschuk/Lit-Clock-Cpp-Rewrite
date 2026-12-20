@@ -87,13 +87,14 @@ The Python clock uses some pretty weird text delimiters to make text italic, bol
 - The Python Clock uses `'◯'`
 
 Newline:
-- The C++ Clock uses`"\n"`
-- The Python clock uses two newline delimiters : `'␤'`, which is equivalent to '`\n'`, and `'⇇'`, which is equivalent to `"\n\n"`.
+- The C++ Clock uses `"\n"`
+    - When a quote is rendered, any existing `"\n"` are replaced with the actual End of Line (`U+000A`) character.
+- The Python clock uses two newline delimiters : `'␤'`, which is equivalent to `"\n"`, and `'⇇'`, which is equivalent to `"\n\n"`.
 
 Escape Character:
 - The C++ rewrite introduces a new delimiter to treat characters as string literals: `'\'`
 
-For more info about text formatting, see [Text Formatting](/dev.md#text-formatting) in [Dev.md](/dev.md).
+For more info about text formatting, see the repo's [wiki](https://github.com/alextaschuk/Lit-Clock-Cpp-Rewrite/wiki#).
 
 ### Accurate Linespacing for Rendered Quotes
 
