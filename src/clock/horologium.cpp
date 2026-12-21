@@ -64,7 +64,7 @@ std::vector<unsigned char> Horologium::GetImage(const size_t& quoteHour, const s
     const Row& selectedRow = usableRows[distr(rng)];
 
     spdlog::info("Generating image for {}:{}, start of quote: \"{}...\"", hour, minute, selectedRow.quote.substr(0,50));
-    return writer.GenerateQuoteImage(selectedRow, includeCredits);
+    return writer.RenderQuote(selectedRow, includeCredits);
 }
 
 

@@ -24,13 +24,13 @@ struct InkExtent {
 };
 
 
-// How much room a word takes up when it's drawn, in pixels, measured from the pen's position before the word.
+// How much room a word takes up (in pixels) when it's drawn, measured from the pen's position before the word.
 struct WordExtent {
     float advance = 0.0f;       // How far the pen moves after drawing the word (not counting a space after it).
     float inkRight = 0.0f;      // Where the word's ink ends on the right.
     int inkLeftOverhang = 0;    // How far the word's ink starts left of the pen (0 if it doesn't).
-    int inkAscent = 0;          // The height of the word's tallest ink above the baseline.
-    int inkDescent = 0;         // The depth of the word's deepest ink below the baseline.
+    int inkAscent = 0;          // The height of the word's tallest ink pixel above the baseline.
+    int inkDescent = 0;         // The depth of the word's deepest ink pixel below the baseline.
 };
 
 
@@ -146,7 +146,7 @@ class Writer {
     // includeCredits: `true` to write quote's author and title in the bottom right of the image, `false` to discard.
     //
     // Returns a bitmap of the image as a byte buffer.
-    std::vector<unsigned char> GenerateQuoteImage(const Row& row, const bool& includeCredits);
+    std::vector<unsigned char> RenderQuote(const Row& row, const bool& includeCredits);
 
 
     // Renders and saves all quotes to an `images/` directory.

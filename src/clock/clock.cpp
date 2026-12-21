@@ -36,7 +36,7 @@ void displayStartupMsg(Horologium& horologium)
         "", 
         ""
     };
-    std::vector<unsigned char> startupImage8bpp = horologium.writer.GenerateQuoteImage(startupMessage, false);
+    std::vector<unsigned char> startupImage8bpp = horologium.writer.RenderQuote(startupMessage, false);
     std::vector<unsigned char> startupImage4bpp = horologium.ConvertTo4Bpp(startupImage8bpp);
     
     horologium.RefreshScreen(startupImage4bpp.data());
@@ -44,9 +44,8 @@ void displayStartupMsg(Horologium& horologium)
 }
 
 
-// Displays the first quote (after the RPi's internal clock has updated) for the
-// minute that `thisMinute` falls in.
-// The first quote is not buffered.
+// The first quote isn't buffered, so this displays the first quote (after the
+// RPi's internal clock has updated) for the minute that `thisMinute` falls in.
 void displayFirstImage(Horologium& horologium, std::chrono::system_clock::time_point thisMinute)
 {
     auto [hour, minute] = Horologium::LocalHourMinute(thisMinute);

@@ -35,7 +35,7 @@ class Horologium
             std::uint16_t VCOM_Scaled = static_cast<std::uint16_t>(std::round(std::abs(VCOM) * 1000.0));
 
             Dev_Info = EPD_IT8951_Init(VCOM_Scaled);
-            Panel_Width = Dev_Info.Panel_W; //TODO: use this instead of SCREEN WIDTH/ SCREEN HEIGHT 
+            Panel_Width = Dev_Info.Panel_W;
             Panel_Height = Dev_Info.Panel_H;   
             Init_Target_Memory_Addr = Dev_Info.Memory_Addr_L | (Dev_Info.Memory_Addr_H << 16);
 
@@ -148,7 +148,7 @@ class Horologium
         // Converts an 8bpp image buffer to a 4bpp buffer and returns the
         // new 4bpp buffer.
         //
-        // `Writer::GenerateQuoteImage()` returns a buffer for an image where each
+        // `Writer::RenderQuote()` returns a buffer for an image where each
         // byte represents one pixel (thus, the image has a grayscale range of 0-255).
         // Waveshare recommends using 4bpp for refreshing (grayscale range of 0-15)
         // because "the amount of transmitted data is reduced by half, the

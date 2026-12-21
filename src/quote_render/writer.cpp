@@ -78,7 +78,7 @@ InkExtent Writer::GetInkExtent(const Pen& pen, const std::string& text)
     InkExtent ink;
     bool onFirstLine = true;
     const int noInk = std::numeric_limits<int>::min();
-    int lineDescent = noInk; // stays `noInk` until a glyph on the current line is measured
+    int lineDescent = noInk; // stays noInk until a glyph on the current line is measured
 
     for (size_t i = 0; i < text.size(); )
     {
@@ -517,7 +517,7 @@ void Writer::DrawInBBox(std::vector<unsigned char>& image, const std::string& wr
 }
 
 
-std::vector<unsigned char> Writer::GenerateQuoteImage(const Row& row, const bool& includeCredits)
+std::vector<unsigned char> Writer::RenderQuote(const Row& row, const bool& includeCredits)
 {
     std::vector<unsigned char> image(SCREEN_WIDTH * SCREEN_HEIGHT, BG_COLOR);
     pen.font = &fonts.regular;

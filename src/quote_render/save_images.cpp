@@ -58,7 +58,7 @@ void Writer::SaveImages()
         std::string filename = std::format("{:02}{:02}_{}.{}", row.hour, row.minute, imgNum, IMAGE_FORMAT); // e.g. 1357_2.png for 13:57's 3rd quote
         std::string filepath = projectPath(IMAGE_PATH + filename);
 
-        std::vector<unsigned char> imgOut = GenerateQuoteImage(row, INCLUDE_CREDITS);
+        std::vector<unsigned char> imgOut = RenderQuote(row, INCLUDE_CREDITS);
         if (IMAGE_FORMAT == "bmp")
             stbi_write_bmp(filepath.c_str(), SCREEN_WIDTH, SCREEN_HEIGHT, 1, imgOut.data());
         else if (IMAGE_FORMAT == "png")
