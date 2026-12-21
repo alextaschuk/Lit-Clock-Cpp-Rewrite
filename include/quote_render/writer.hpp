@@ -42,8 +42,20 @@ struct Row {
     std::string title = "";
     std::string author = "";
     size_t lineNum = 0; // line in the CSV that the row was read from
-    int hour = 0;       // `Row::time`'s hour (0-23)
-    int minute = 0;     // `Row::time`'s minute (0-59)
+    int hour = 0;       // The hour stored in Row::time (0-23)
+    int minute = 0;     // The minute stored in Row::time (0-59)
+    size_t timestringPos = std::string::npos; // Where `timestring` starts in `quote` (case insensitive), or `npos` if it's missing
+};
+
+
+// The result of attempting to serialize a row from the quotes CSV. Any value
+// other than `kSerialized` means the row failed validation, for the reason
+// given by that value.
+enum class serializedRowResult {
+    kSerialized          = 0, // The row was successfully serialized
+    kInvalidColumnCount  = 1, // The row does not have exactly 5 columns.
+    kInvalidTimeColumn   = 2, // The `Time` column is not in the 24-hour HH:MM format.
+    kContainsEmptyString = 3, // One or more columns contain an empty string.
 };
 
 
@@ -75,7 +87,7 @@ struct Fonts {
     stbtt_fontinfo italicBold;
 
     // The font to write a quote's credits with. 
-    // Not used, but an available if a different font should be used for a quote's
+    // Not used, but available if a different font should be used for a quote's
     // credits.
     std::vector<unsigned char> creditBuf;
     stbtt_fontinfo credit;
@@ -88,8 +100,9 @@ enum TextType {
     CREDITS // Author and book title
 };
 
-// Stores information used to write a glyph on an image. It tracks the image's bounds, where on the image the glyph should be written, the
-// font used to write the glyph, the font's scale, and the color of the glyph.
+// Stores information used to write a glyph on an image. It tracks where on the
+// image the glyph should be written, the font used to write the glyph, the
+// font's scale, and the color of the glyph.
 struct Pen {
     const stbtt_fontinfo* font = nullptr;
     float fontScale; // Value used to convert from font units to pixel units
@@ -120,46 +133,43 @@ class Writer {
     Fonts fonts; // Stores all fonts that could be used to write a quote or its credits.
 
 
-    // Validates and serializes a row from the quotes CSV into a `Row`.
+    // Validates and serializes a row from the quotes CSV into a `Row` struct.
     //
-    // A row is valid iff it has exactly 5 columns, the value in its time column is
-    // in the correct 24-hour HH:MM format, it has a non-empty string for its
-    // timestring, quote, title, and author columns.
+    // Note: This function only validates an individual row's contents. Checks
+    // that depend on other columns (e.g., whether the rows are in order) must be
+    // done by the caller.
     //
-    // Note: Checks that depend on other columns (e.g., whether the rows are in order) must
-    // be done by the caller. Validation on the timestring appearing in the quote is done
-    // when the quote is rendered in `Writer::WrapTimestring()`.
+    // `csvRow`: A row from the CSV.
+    // `lineNum`: The row's line number in the CSV.
+    // `outRow`: Output parameter. The `Row` struct to serialize `csvRow's` data
+    // into. If the row is invalid, `outRow` is left untouched.
     //
-    // csvRow: A single row from the CSV.
-    // lineNum: The row's line number in the CSV. This is a separate parameter
-    // because the row doesn't store this.
-    // outRow: output parameter. The `Row` object to serialize `csvRow`'s data
-    // into. If the row is invalid, this object is left untouched.
-    //
-    // Returns 0 on success. Any number greater than 0 considered failure.
-    static int SerializeRow(const std::string& csvRow, const size_t& lineNum, Row& outRow);
+    // Returns a value from `serializedRowResult`; `kSerialized` on success, or
+    // the reason the row is invalid otherwise.
+    static serializedRowResult SerializeRow(const std::string& csvRow, const size_t& lineNum, Row& outRow);
 
 
     // Renders a single quote into an image.
     //
-    // row: A single row from the CSV file.
-    // includeCredits: `true` to write quote's author and title in the bottom right of the image, `false` to discard.
+    // row: A row from the CSV file.
+    // includeCredits: `true` to write quote's author and title in the bottom
+    // right of the image, `false` to discard.
     //
-    // Returns a bitmap of the image as a byte buffer.
+    // Returns an 8bpp bitmap of the image as a byte buffer.
     std::vector<unsigned char> RenderQuote(const Row& row, const bool& includeCredits);
 
 
     // Renders and saves all quotes to an `images/` directory.
     //
-    // This function is defined in save_images.cpp, not writer.cpp since it is not
-    // shared by the clock's program.
+    // Note: This function is defined in save_images.cpp, not writer.cpp since
+    // it's not shared by the clock's program.
     void SaveImages();
 
 
   private:  
-    Pen pen;                    // The pen to write the text with.
-    std::string text;           // The text that the pen is writing.
-    TextType textType = QUOTE;  // Tells the writer if the current text is a quote or credits for a quote.
+    Pen pen;                     // The pen to write the text with.
+    std::string text;            // The text that the pen is writing.
+    TextType textType = QUOTE;   // Tells the writer if the current text is a quote or credits for a quote.
     bool reserveLineGap = false; // `true` while fitting a quote that has credits below it (see `WrapText()`).
 
     // An array of `Delimiters` that are used to format one or more characters in a text.
@@ -203,21 +213,19 @@ class Writer {
     std::string LayoutInBBox(const Row& row);
 
     
-    // A helper to `LayoutInBBox()` that wraps `Writer::text` with the timestring delimiter, or replaces it with an error message if the
-    // timestring is missing or is not found in the quote.
+    // A helper to `LayoutInBBox()` that wraps `Writer::text` with the timestring
+    // delimiter, or replaces it with an error message if the timestring is not
+    // found in the quote.
     //
-    // row: A row from the CSV file.
-    // text: output parameter. Wraps the quote's substring containing the timestring with the timestring delim, and an error message otherwise.
+    // `row`: A row from the CSV file.
+    // `text`: output parameter. Wraps the quote's substring containing the
+    // timestring with the timestring delim, and an error message otherwise.
     void WrapTimestring(const Row& row, std::string& text) {
-        size_t timestrBegin = 0, timestrEnd = 0;
-        const std::string errMsg = std::format("Row {}'s timestring not found in quote starting with \"{}...\"", row.lineNum, row.quote.substr(0,50));
-
-        timestrBegin = toLower(row.quote).find(toLower(row.timestring));
+        const size_t timestrBegin = row.timestringPos;
         if (timestrBegin == std::string::npos) {
-            spdlog::warn("{}", errMsg);
-            text = std::format("*Error*: {}", errMsg);   
+            text = std::format("*Error*: Row {}'s timestring not found in quote starting with \"{}...\"", row.lineNum, row.quote.substr(0,50));
         } else {
-            timestrEnd = timestrBegin + row.timestring.size();
+            const size_t timestrEnd = timestrBegin + row.timestring.size();
             std::string delim = CharacterDelimiters().TIMESTR;
             text = row.quote.substr(0, timestrBegin);
             text += delim + row.quote.substr(timestrBegin, timestrEnd - timestrBegin) + delim;

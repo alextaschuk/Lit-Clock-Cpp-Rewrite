@@ -19,7 +19,7 @@
 #include "utils.hpp"
 
 
-int Writer::SerializeRow(const std::string& csvRow, const size_t& lineNum, Row& outRow)
+serializedRowResult Writer::SerializeRow(const std::string& csvRow, const size_t& lineNum, Row& outRow)
 {
     std::string line = csvRow;
     std::erase(line, '\r'); // remove carriage return from the end of the row
@@ -28,7 +28,7 @@ int Writer::SerializeRow(const std::string& csvRow, const size_t& lineNum, Row& 
     std::vector<std::string> splitRow = split(line, '|');
     if (splitRow.size() != 5) {
         spdlog::warn("Row {} was skipped because it has {} columns instead of 5.", lineNum, splitRow.size());
-        return 1;
+        return serializedRowResult::kInvalidColumnCount;
     }
 
     // validate that every column stores a non-empty string
@@ -42,7 +42,7 @@ int Writer::SerializeRow(const std::string& csvRow, const size_t& lineNum, Row& 
     }
     if (!missing.empty()) {
         spdlog::warn("Row {} was skipped because it is missing values for {}.", lineNum, missing);
-        return 3;
+        return serializedRowResult::kContainsEmptyString;
     }
 
     // validate that the time column is in the 24-hour HH:MM format (between 00:00-23:59)
@@ -53,20 +53,27 @@ int Writer::SerializeRow(const std::string& csvRow, const size_t& lineNum, Row& 
     const int minute = isHHMM ? (time[3] - '0') * 10 + (time[4] - '0') : -1;
 
     if (!isHHMM || hour > 23 || minute > 59) {
-        spdlog::warn("Row {} was skipped because its time \"{}\" isn't a valid HH:MM time.", lineNum, time);
-        return 2;
+        spdlog::warn("Row {} was skipped because its time \"{}\" isn't a valid 24-hour HH:MM time.", lineNum, time);
+        return serializedRowResult::kInvalidTimeColumn;
     }
 
-    outRow.lineNum     = lineNum;
-    outRow.hour        = hour;
-    outRow.minute      = minute;
-    outRow.time        = std::move(splitRow[0]);
-    outRow.timestring  = std::move(splitRow[1]);
-    outRow.quote       = std::move(splitRow[2]);
-    outRow.title       = std::move(splitRow[3]);
-    outRow.author      = std::move(splitRow[4]);
+    // search for the timestring in the quote.
+    const size_t timestringPos = toLower(splitRow[2]).find(toLower(splitRow[1]));
+    if (timestringPos == std::string::npos) {
+        spdlog::warn("Row {}'s timestring \"{}\" not found in quote. An error message will be rendered instead.", lineNum, splitRow[1]);
+    }
 
-    return 0;
+    outRow.lineNum       = lineNum;
+    outRow.hour          = hour;
+    outRow.minute        = minute;
+    outRow.time          = std::move(splitRow[0]);
+    outRow.timestring    = std::move(splitRow[1]);
+    outRow.quote         = std::move(splitRow[2]);
+    outRow.title         = std::move(splitRow[3]);
+    outRow.author        = std::move(splitRow[4]);
+    outRow.timestringPos = timestringPos;
+
+    return serializedRowResult::kSerialized;
 }
 
 
@@ -545,11 +552,11 @@ std::vector<unsigned char> Writer::RenderQuote(const Row& row, const bool& inclu
         bbox.bottomRightX   = static_cast<int>(std::floor(SCREEN_WIDTH * SCALE_MULTIPLIER));
         bbox.bottomRightY   = static_cast<int>(std::floor(SCREEN_HEIGHT * SCALE_MULTIPLIER));
         
-        creditLines             = LayoutInBBox(row);
-        creditText              = text;                 // `LayoutInBBox()` may have replaced it with an error message
-        creditBBox              = bbox;
-        creditFontScale         = pen.fontScale;
-        quoteBBox.bottomRightY  = creditBBox.topLeftY;  // the quote's fit leaves one `GetCreditGap()` above the credits
+        creditLines            = LayoutInBBox(row);
+        creditText             = text; // `LayoutInBBox()` may have replaced it with an error message
+        creditBBox             = bbox;
+        creditFontScale        = pen.fontScale;
+        quoteBBox.bottomRightY = creditBBox.topLeftY; // the quote's fit leaves one GetCreditGap() above the credits
     }
 
     textType        = QUOTE;
@@ -562,13 +569,11 @@ std::vector<unsigned char> Writer::RenderQuote(const Row& row, const bool& inclu
     reserveLineGap = false;
 
     // Shrink the quote's bbox to its ink, then find how much space is left below it: down to one
-    // `GetCreditGap()` below its last baseline when there are credits, or to the bottom of the screen.
+    // GetCreditGap() below its last baseline when there are credits, or to the bottom of the screen.
     const InkExtent quoteInk = GetInkExtent(pen, quoteLines);
     bbox.bottomRightY = bbox.topLeftY + GetInkHeight(pen, quoteLines);
     const int lastBaseline = bbox.bottomRightY - quoteInk.lastLineDescent;
-    const int spareHeight = std::max(0, includeCredits
-        ? creditBBox.topLeftY - GetCreditGap(pen, quoteInk) - lastBaseline
-        : quoteBBox.bottomRightY - bbox.bottomRightY);
+    const int spareHeight = std::max(0, includeCredits ? creditBBox.topLeftY - GetCreditGap(pen, quoteInk) - lastBaseline : quoteBBox.bottomRightY - bbox.bottomRightY);
 
     // Center the quote vertically in the space above the credits by splitting the spare space evenly
     // above and below it. The credits stay in the bottom right corner.
