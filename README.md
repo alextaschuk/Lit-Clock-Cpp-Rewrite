@@ -1,10 +1,13 @@
 <h1 align="center">Literary Quote Clock (C++ Rewrite)</h1>
 
 <p align="center">
-    <img src="share/doc/examples/demo.png" alt="A quote from \"Dune\" by Frank Herbert for 12:00 that reads \"The man crawled across a dune top. He was a mote caught in the glare of the noon sun\"" height="300"/>
+    <img src="share/doc/examples/demo.png" alt="A quote from \"Dune\" by Frank Herbert for 12:00 that reads \"The man crawled across a dune top. He was a mote caught in the glare of the noon sun\"" height="576"/>
 </p>
 
-This is a C++ rewrite of my [Literary Quote Clock](https://github.com/alextaschuk/Literary-Quote-Clock), which was originally written in Python. It has all of the Python clock's features, and improves upon several of them. All 1,440 minutes of the day have at least one corresponding quote, but many have multiple possible quotes that may be used (one is chosen at random). There are almost 4,000 possible quotes.
+
+## About 
+
+This is a C++ rewrite of my [Literary Quote Clock](https://github.com/alextaschuk/Literary-Quote-Clock)—a clock that tells the time using quotes from books—which I originally wrote in Python. There is at least one quote for every minute of the day, but many minutes that have a pool of quotes to choose from (~47% have 2 or more quotes), in which case one is chosen at random; there are upwards of 4,000 quotes in total. This version of the clock has all of the original clock's features and [improves upon several of them](#improvements-and-changes). 
 
 - The frame for this clock is a WIP.
 
@@ -23,6 +26,7 @@ This is a C++ rewrite of my [Literary Quote Clock](https://github.com/alextaschu
 
 </details>
 
+
 ## How to Install/Uninstall the Clock
 
 ### Clock Materials
@@ -31,7 +35,6 @@ This is a C++ rewrite of my [Literary Quote Clock](https://github.com/alextaschu
     - The clock was written for their 1448×1072 screen, but is compatible with any display that has an IT8951 RPi HAT. If you have a different screen size, there are some variables you'll need to change in [constants.cpp](/include/constants.hpp).
 
 ### Installing the Clock
-
 For documentation on how to manually build and install the image saver and/or clock, refer to the [Creating a Build Manually](/dev.md#creating-a-build-manually) section of [dev.md](/dev.md). Step 1 of this section must to be completed before the clock can be built.
 
 1. Complete steps 1, 2, and 4 on the [Working with Raspberry Pi (SPI)](https://www.waveshare.com/wiki/6inch_HD_e-Paper_HAT#Working_with_Raspberry_Pi_.28SPI.29) section of Waveshare's wiki page:
@@ -45,7 +48,6 @@ For documentation on how to manually build and install the image saver and/or cl
     ```sh
     curl -fsSLO https://raw.githubusercontent.com/alextaschuk/Lit-Clock-Cpp-Rewrite/main/scripts/install_clock.sh
     ```
-
 
 3. Run the install script. The script clones this repository into a `Lit-Clock-Cpp-Rewrite/` folder and completes the clock's install process:
 
@@ -63,7 +65,6 @@ For documentation on how to manually build and install the image saver and/or cl
 
 
 ### Uninstalling the Clock
-
 1. Run the uninstall script:
 
     ```sh
@@ -76,7 +77,6 @@ For documentation on how to manually build and install the image saver and/or cl
 ## Improvements and Changes
 
 ### Simplifying Text Formatting
-
 The Python clock uses some pretty weird text delimiters to make text italic, bold, and to put it on a new line. I'd planned to change the delimiters on that clock to somewhat match Markdown's formatting syntax, but I stopped working on that clock after I began working on this rewrite, so I never got around to it and decided to just implement it here.
 
 *Italic* Text:
@@ -98,7 +98,6 @@ Escape Character:
 For more info about text formatting, see the repo's [wiki](https://github.com/alextaschuk/Lit-Clock-Cpp-Rewrite/wiki#).
 
 ### Accurate Linespacing for Rendered Quotes
-
 The original quote rendering program does not add an accurate amount of vertical space between lines of text. Instantiating a new Pillow `ImageFont.truetype` object requires a `size` argument to be passed, which is the font's size in pixels (i.e., scaled to px units). Pillow doesn't expose a TrueType font's linegap, so it is improvised with:
 
 
@@ -126,25 +125,26 @@ This improves the readability of text, especially for quotes that are several li
 </p>
 
 
-### Optimizing Waveshare's Display Driver
+### Image Rendering Speed
+The C++ quote renderer generates images a lot faster than the Python version.
+- TODO: benchmark this
 
+
+### Optimizing Waveshare's Display Driver
 **TL;DR**: [I fixed a bug in Waveshare's display driver and improved their `EPD_IT8951_WriteMultiData()` function.](https://github.com/alextaschuk/Lit-Clock-Cpp-Rewrite/pull/10)
 - The bug prevented packed writes from being used, so images had to be sent one word at a time.
 - My improvement to `EPD_IT8951_WriteMultiData()` reduced SPI library write calls for a single 4 bpp image from ~776,000 single-byte calls down to ~190 calls (for BCM2835 and lg only) containing 4 KB each.
 
 #### Bug Fix
-
 The bug was in `EPD_IT8951_HostAreaPackedPixelWrite_1bp()`, `_2bp()`, and `_4bp()`. Each has a local `Source_Buffer_Length` variable that holds the number of 16-bit words to send when `Packed_Write=true`,  which sends the whole image to the IT8951 controller in a single SPI transaction. `Source_Buffer_Length` was a `UWORD`, which holds at most 65,535. At 4 bpp, each word holds 4 pixels, so the clock's 1,448 x 1,072 display (1,552,256 pixels) needs 388,064 words. Stored in 16 bits, the value stored in `Source_Buffer_Length` wrapped around to 60,384, so only about 16% of each image was uploaded. Even at 1 bpp (16 pixels per word), any screen with more than 1,048,560 pixels overflowed. I changed `Source_Buffer_Length` to a `UDOUBLE`, which holds at most 4,294,967,295.
 
 #### Optimizing `EPD_IT8951_WriteMultiData()`
-
 The `EPD_IT8951_WriteMultiData()` sent data to the IT8951 controller one byte per SPI write call. At 4bpp, each byte holds two pixels, so a 1,448 x 1,072 (1,552,256 pixels) is 776,128 bytes, which meant 776,128 SPI write calls per image.
 
 I created `void DEV_SPI_Write_nByte(const UBYTE* Buf, UDOUBLE Len)`, which sends all of `Buf`in one SPI write call, and changed `EPD_IT8951_WriteMultiData()` to copy the image into 4 KB blocks and send each block with it. This reduced the 776,128 SPI write calls down to 190 (189 4 KB blocks + 1 block of 1,984 leftover bytes).
 - This only applies when BCM2835 or lg is used. gpiod doesn't have a multi-byte write function, so `DEV_SPI_Write_nByte()` still writes one byte per call for it.
 
 #### Benchmark for `EPD_IT8951_WriteMultiData()` 
-
 The table below shows the average timings to upload 10 4bpp images to the IT8951 controller, before and after optimizing `EPD_IT8951_WriteMultiData()`. Both versions use packed writes, so the only difference is the number of SPI write calls.
 
 | Library  | SPI clock (w/ 400 MHz core clock) | Before (one byte per call) | After (4 KB per call) | Speedup |
@@ -160,10 +160,6 @@ The table below shows the average timings to upload 10 4bpp images to the IT8951
 
 - The before vs. after speedup for lg would _probably_ be even larger on an RPi 5 since it has better hardware, but I wouldn't generalize the lg results because the SPI hardware is different compared to an RPi 3. That said, I don't own an RPi 5, so I can't check.
 
-
-### Image Rendering Speed
-The C++ quote renderer generates images a lot faster than the Python version.
-- TODO: benchmark this
 
 ## Other Notes
 
