@@ -1,7 +1,7 @@
 <h1 align="center">Literary Quote Clock (C++ Rewrite)</h1>
 
 <p align="center">
-    <img src="share/doc/examples/demo.png" alt="A quote from \"Dune\" by Frank Herbert for 12:00 that reads \"The man crawled across a dune top. He was a mote caught in the glare of the noon sun\"" height="576"/>
+    <img src="share/doc/examples/demo.png" alt="A quote from \"Dune\" by Frank Herbert for 12:00 that reads \"The man crawled across a dune top. He was a mote caught in the glare of the noon sun\"" height="480"/>
 </p>
 
 
