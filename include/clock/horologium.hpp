@@ -104,7 +104,7 @@ class Horologium
         //
         // The rows don't need to be in order, but every minute of the day needs at
         // least one valid row. Invalid rows are skipped (see
-        // `Writer::SerializeRow()`).
+        // `Writer::ParseRow()`).
         //
         // Returns the number of cached quotes, -1 if the CSV file cannot be opened,
         // or -2 if any minute has 0 valid rows.

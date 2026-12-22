@@ -48,11 +48,11 @@ struct Row {
 };
 
 
-// The result of attempting to serialize a row from the quotes CSV. Any value
-// other than `kSerialized` means the row failed validation, for the reason
+// The result of attempting to parse a row from the quotes CSV. Any value
+// other than `kParsed` means the row is invalid, for the reason
 // given by that value.
-enum class serializedRowResult {
-    kSerialized          = 0, // The row was successfully serialized
+enum class parsedRowResult {
+    kParsed          = 0,     // The row was successfully parsed
     kInvalidColumnCount  = 1, // The row does not have exactly 5 columns.
     kInvalidTimeColumn   = 2, // The `Time` column is not in the 24-hour HH:MM format.
     kContainsEmptyString = 3, // One or more columns contain an empty string.
@@ -133,7 +133,7 @@ class Writer {
     Fonts fonts; // Stores all fonts that could be used to write a quote or its credits.
 
 
-    // Validates and serializes a row from the quotes CSV into a `Row` struct.
+    // Validates and parses a row from the quotes CSV into a `Row` struct.
     //
     // Note: This function only validates an individual row's contents. Checks
     // that depend on other columns (e.g., whether the rows are in order) must be
@@ -141,12 +141,12 @@ class Writer {
     //
     // `csvRow`: A row from the CSV.
     // `lineNum`: The row's line number in the CSV.
-    // `outRow`: Output parameter. The `Row` struct to serialize `csvRow's` data
+    // `outRow`: Output parameter. The `Row` struct to parse `csvRow's` data
     // into. If the row is invalid, `outRow` is left untouched.
     //
-    // Returns a value from `serializedRowResult`; `kSerialized` on success, or
+    // Returns a value from `parsedRowResult`; `kParsed` on success, or
     // the reason the row is invalid otherwise.
-    static serializedRowResult SerializeRow(const std::string& csvRow, const size_t& lineNum, Row& outRow);
+    static parsedRowResult ParseRow(const std::string& csvRow, const size_t& lineNum, Row& outRow);
 
 
     // Renders a single quote into an image.
@@ -202,12 +202,16 @@ class Writer {
     }
 
 
-    // Finds the font size and line wrapping for `Writer::text` inside `bbox`, without drawing anything.
+    // Finds the font size and line wrapping for `Writer::text` inside `bbox`,
+    // without drawing anything.
     //
-    // Sets `pen.fontScale` to the size found. If the text is credits, also shrinks `bbox` around their ink (see
-    // `ResizeCreditBbox()`). If the text can't fit, `Writer::text` is replaced with an error message, which is laid out instead.
+    // Sets `pen.fontScale` to the size found. If the text is credits, also
+    // shrinks `bbox` around their ink (see `ResizeCreditBbox()`). If the text
+    // can't fit, `Writer::text` is replaced with an error message, which is laid
+    // out instead.
     //
-    // row: The row being drawn. Its timestring is used to find the time in a quote.
+    // row: The row being drawn. Its timestring is used to find the time in a
+    // quote.
     //
     // Returns the text, wrapped with newline delimiters.
     std::string LayoutInBBox(const Row& row);

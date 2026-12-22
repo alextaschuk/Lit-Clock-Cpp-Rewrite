@@ -19,7 +19,7 @@
 #include "utils.hpp"
 
 
-serializedRowResult Writer::SerializeRow(const std::string& csvRow, const size_t& lineNum, Row& outRow)
+parsedRowResult Writer::ParseRow(const std::string& csvRow, const size_t& lineNum, Row& outRow)
 {
     std::string line = csvRow;
     std::erase(line, '\r'); // remove carriage return from the end of the row
@@ -28,7 +28,7 @@ serializedRowResult Writer::SerializeRow(const std::string& csvRow, const size_t
     std::vector<std::string> splitRow = split(line, '|');
     if (splitRow.size() != 5) {
         spdlog::warn("Row {} was skipped because it has {} columns instead of 5.", lineNum, splitRow.size());
-        return serializedRowResult::kInvalidColumnCount;
+        return parsedRowResult::kInvalidColumnCount;
     }
 
     // validate that every column stores a non-empty string
@@ -42,7 +42,7 @@ serializedRowResult Writer::SerializeRow(const std::string& csvRow, const size_t
     }
     if (!missing.empty()) {
         spdlog::warn("Row {} was skipped because it is missing values for {}.", lineNum, missing);
-        return serializedRowResult::kContainsEmptyString;
+        return parsedRowResult::kContainsEmptyString;
     }
 
     // validate that the time column is in the 24-hour HH:MM format (between 00:00-23:59)
@@ -54,7 +54,7 @@ serializedRowResult Writer::SerializeRow(const std::string& csvRow, const size_t
 
     if (!isHHMM || hour > 23 || minute > 59) {
         spdlog::warn("Row {} was skipped because its time \"{}\" isn't a valid 24-hour HH:MM time.", lineNum, time);
-        return serializedRowResult::kInvalidTimeColumn;
+        return parsedRowResult::kInvalidTimeColumn;
     }
 
     // search for the timestring in the quote.
@@ -73,7 +73,7 @@ serializedRowResult Writer::SerializeRow(const std::string& csvRow, const size_t
     outRow.author        = std::move(splitRow[4]);
     outRow.timestringPos = timestringPos;
 
-    return serializedRowResult::kSerialized;
+    return parsedRowResult::kParsed;
 }
 
 
