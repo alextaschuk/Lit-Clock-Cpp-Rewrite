@@ -141,3 +141,14 @@ if(BUILD_CLOCK)
     target_compile_options(clock PRIVATE -Wall -Wextra)
     target_link_libraries(clock PRIVATE core it8951)
 endif()
+
+
+# Tests that validate the quotes CSV. Off by default; to build them,
+# pass -DBUILD_TESTS=ON.
+option(BUILD_TESTS "Build the quotes CSV validation tests (uses GoogleTest)" OFF)
+message(STATUS "LiteraryClock build tests: ${BUILD_TESTS}")
+
+if(BUILD_TESTS)
+    enable_testing() # must be in this file so that `ctest` finds the tests
+    add_subdirectory(tests)
+endif()
