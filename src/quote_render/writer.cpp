@@ -19,16 +19,16 @@
 #include "utils.hpp"
 
 
-parsedRowResult Writer::ParseRow(const std::string& csvRow, const size_t& lineNum, Row& outRow)
+ParsedRowResult Writer::ParseRow(const std::string& csvRow, const size_t& lineNum, Row& outRow)
 {
     std::string line = csvRow;
-    std::erase(line, '\r'); // remove carriage return from the end of the row
+    std::erase(line, '\r'); // every row has a carriage return at the end of it
 
     // validate that the row has exactly 5 columns
     std::vector<std::string> splitRow = split(line, '|');
     if (splitRow.size() != 5) {
         spdlog::warn("Row {} was skipped because it has {} columns instead of 5.", lineNum, splitRow.size());
-        return parsedRowResult::kInvalidColumnCount;
+        return ParsedRowResult::kInvalidColumnCount;
     }
 
     // validate that every column stores a non-empty string
@@ -42,10 +42,10 @@ parsedRowResult Writer::ParseRow(const std::string& csvRow, const size_t& lineNu
     }
     if (!missing.empty()) {
         spdlog::warn("Row {} was skipped because it is missing values for {}.", lineNum, missing);
-        return parsedRowResult::kContainsEmptyString;
+        return ParsedRowResult::kContainsEmptyString;
     }
 
-    // validate that the time column is in the 24-hour HH:MM format (between 00:00-23:59)
+    // validate that the time column is in the 24-hour HH:MM format (00:00-23:59)
     const std::string& time = splitRow[0];
     auto isDigit = [](char c) { return c >= '0' && c <= '9'; };
     const bool isHHMM = time.size() == 5 && time[2] == ':' && isDigit(time[0]) && isDigit(time[1]) && isDigit(time[3]) && isDigit(time[4]);
@@ -54,7 +54,7 @@ parsedRowResult Writer::ParseRow(const std::string& csvRow, const size_t& lineNu
 
     if (!isHHMM || hour > 23 || minute > 59) {
         spdlog::warn("Row {} was skipped because its time \"{}\" isn't a valid 24-hour HH:MM time.", lineNum, time);
-        return parsedRowResult::kInvalidTimeColumn;
+        return ParsedRowResult::kInvalidTimeColumn;
     }
 
     // search for the timestring in the quote.
@@ -73,7 +73,7 @@ parsedRowResult Writer::ParseRow(const std::string& csvRow, const size_t& lineNu
     outRow.author        = std::move(splitRow[4]);
     outRow.timestringPos = timestringPos;
 
-    return parsedRowResult::kParsed;
+    return ParsedRowResult::kParsed;
 }
 
 

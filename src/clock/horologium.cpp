@@ -32,7 +32,7 @@ int Horologium::CacheQuotes()
     while (std::getline(quoteFile, line))
     {
         lineNum++;
-        if (Writer::ParseRow(line, lineNum, currRow) != parsedRowResult::kParsed)
+        if (Writer::ParseRow(line, lineNum, currRow) != ParsedRowResult::kParsed)
             continue;
         quotes[currRow.hour * 60 + currRow.minute].push_back(currRow);
         numCached++;
