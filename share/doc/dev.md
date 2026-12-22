@@ -9,7 +9,8 @@ All documentation about adding and editing quotes (criteria to add a quote, text
     1. [Build Flags](#build-flags)
     2. [Configuring a Build](#configuring-a-build)
     3. [Running an Executable](#running-an-executable)
-2. [Scripts](#scripts)
+2. [Testing the Quotes CSV](#testing-the-quotes-csv)
+3. [The Clock's Scripts](#the-clocks-scripts)
 
 </details>
 
@@ -41,6 +42,10 @@ When you build one or both of the programs, there are some flags that can be add
 **`-DGPIO_BACKEND=BCM2835/LGPIO`** (*Optional*): Define which GPIO library the display driver should be built against. This flag is *Required* only when compiling on an RPi with `-DBUILD_CLOCK=ON` (which it is, by default, on an RPi).
 - `BCM2835` if you are building on an RPi 4 or below. 
 - `LGPIO` if you are building on an RPi 5 or above.
+
+**`-DBUILD_TESTS=ON/OFF`** (*Optional*): Determine if the quotes CSV's tests should be compiled (see [Testing the Quotes CSV](#testing-the-quotes-csv)).
+- `OFF` (_Default_): The tests aren't compiled, and GoogleTest isn't downloaded.
+- `ON`: Downloads GoogleTest (the first time the build is configured) and compiles the `test_csv` executable.
 
 _Note_: These flags are remembered per build directory, so re-running a build's configure command with an existing directory will reuse the earlier flags. Any new flags that are passed in when the command is re-ran will be saved in the build's cache.
 
@@ -132,7 +137,25 @@ The clock and image generation programs have their own executable files. They li
     ./build-folder/save_images
     ```
 
-## Scripts
+## Validating the Quotes CSV
+
+The clock caches all of the quotes from the CSV during its startup by parsing each row into a `Row` struct and storing them in  in `horologium::quotes`, grouped by minute. Quotes are indexed by (hour * 60 + minute), so if a minute of the day is missing any quotes the clock will always grab the wrong quote. Further, if a quote's `time` value is out of order, it'll be added to the wrong location of the cache and be displayed at an incorrect time.
+
+[`tests/test_csv.cpp`](/tests/test_csv.cpp) checks that [`share/quotes.csv`](/share/quotes.csv) is formatted correctly and isn't missing any info. The tests checks each row against itself (e.g., that the value in the `time` column is in a valid 24-hour `"HH:MM"` format), and against the other rows (e.g., that the minute value in the `time` column is either equal to or no greater than 1 minute ahead of the previous row's `time` column).
+
+- _Note_: `Writer::ParseRow()` also validates every row against itself, which isn't _technically_ necessary because of these tests, but is still present as a backup check.
+
+To configure, compile, and run the tests:
+
+```sh
+cmake -S . -B build-test -DBUILD_TESTS=ON
+cmake --build build-test --target validate_csv
+ctest --test-dir build-test --output-on-failure
+```
+
+- `ctest` only shows each test's output when it fails. To see every test's results, run the executable directly: `./build-test/tests/validate_csv`.
+
+## The Clock's Scripts
 
 Scripts are used for 4 different features:
 
