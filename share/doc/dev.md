@@ -149,11 +149,11 @@ To configure, compile, and run the tests:
 
 ```sh
 cmake -S . -B build-test -DBUILD_TESTS=ON
-cmake --build build-test --target test_csv
+cmake --build build-test --target validate_csv
 ctest --test-dir build-test --output-on-failure
 ```
 
-- `ctest` only shows each test's output when it fails. To see every test's results, run the executable directly: `./build-test/tests/test_csv`.
+- `ctest` only shows each test's output when it fails. To see every test's results, run the executable directly: `./build-test/tests/validate_csv`.
 
 ## The Clock's Scripts
 
