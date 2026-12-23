@@ -17,7 +17,7 @@ endforeach()
 
 # Tests for the quotes CSV (./validate_csv, or run every test with `ctest`)
 add_executable(validate_csv
-    validate_csv.cpp
+    test_csv.cpp
 )
 
 target_compile_options(validate_csv PRIVATE -Wall -Wextra)
