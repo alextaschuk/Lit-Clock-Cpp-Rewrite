@@ -12,6 +12,7 @@
 #include "stb/stb_truetype.h"
 
 #include "delimiter.hpp"
+#include "row.hpp"
 #include "utils.hpp"
 
 
@@ -31,31 +32,6 @@ struct WordExtent {
     int inkLeftOverhang = 0;    // How far the word's ink starts left of the pen (0 if it doesn't).
     int inkAscent = 0;          // The height of the word's tallest ink pixel above the baseline.
     int inkDescent = 0;         // The depth of the word's deepest ink pixel below the baseline.
-};
-
-
-// Stores a single row from the quotes CSV and information about the row.
-struct Row {
-    std::string time       = "";
-    std::string timestring = "";
-    std::string quote      = "";
-    std::string title      = "";
-    std::string author     = "";
-    int hour   = 0; // The hour stored in Row::time (0-23).
-    int minute = 0; // The minute stored in Row::time (0-59).
-    size_t lineNum = 0; // The line in the CSV that the row was read from.
-    size_t timestringPos = std::string::npos; // Starting index of the first occurance of `timestring` in `quote` (case insensitive), or `npos` if it's missing.
-};
-
-
-// The result of attempting to parse a row from the quotes CSV. Any value
-// other than `kParsed` means the row is invalid, for the reason
-// given by that value.
-enum class ParsedRowResult {
-    kParsed              = 0, // The row was successfully parsed
-    kInvalidColumnCount  = 1, // The row does not have exactly 5 columns.
-    kInvalidTimeColumn   = 2, // The `Time` column is not in the 24-hour HH:MM format.
-    kContainsEmptyString = 3, // One or more required columns contain an empty string.
 };
 
 
@@ -100,6 +76,7 @@ enum TextType {
     CREDITS // Author and book title
 };
 
+
 // Stores information used to write a glyph on an image. It tracks where on the
 // image the glyph should be written, the font used to write the glyph, the
 // font's scale, and the color of the glyph.
@@ -131,24 +108,6 @@ class Writer {
 
     BoundingBox bbox; // An area that the pen must write inside of.
     Fonts fonts; // Stores all fonts that could be used to write a quote or its credits.
-
-
-    // Validates and parses a row from the quotes CSV into a `Row` struct.
-    //
-    // Note: This function only validates an individual row's contents. Checks
-    // that depend on other columns (e.g., whether the rows are in order) must be
-    // done by the caller.
-    //
-    // `csvRow`: A row from the CSV.
-    // `lineNum`: The row's line number in the CSV.
-    // `includeCredits`: `true` if the quote's credits will be rendered. If
-    // `false`, the `title` and `author` columns may be empty.
-    // `outRow`: Output parameter. The `Row` struct to parse `csvRow's` data
-    // into. If the row is invalid, `outRow` is left untouched.
-    //
-    // Returns a value from `ParsedRowResult`; `kParsed` on success, or
-    // the reason the row is invalid otherwise.
-    static ParsedRowResult ParseRow(const std::string& csvRow, const size_t& lineNum, const bool& includeCredits, Row& outRow);
 
 
     // Renders a single quote into an image.

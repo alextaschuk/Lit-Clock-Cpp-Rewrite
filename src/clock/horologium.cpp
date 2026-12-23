@@ -13,6 +13,7 @@
 #include "quote_render/writer.hpp"
 
 #include "constants.hpp"
+#include "quote_render/row.hpp"
 #include "utils.hpp"
 
 int Horologium::CacheQuotes()
@@ -32,7 +33,7 @@ int Horologium::CacheQuotes()
     while (std::getline(quoteFile, line))
     {
         lineNum++;
-        if (Writer::ParseRow(line, lineNum, INCLUDE_CREDITS, currRow) != ParsedRowResult::kParsed)
+        if (ParseRow(line, lineNum, INCLUDE_CREDITS, currRow) != ParsedRowResult::kParsed)
             continue;
         quotes[currRow.hour * 60 + currRow.minute].push_back(currRow);
         numCached++;
