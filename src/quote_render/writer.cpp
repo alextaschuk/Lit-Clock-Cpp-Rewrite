@@ -19,7 +19,7 @@
 #include "utils.hpp"
 
 
-ParsedRowResult Writer::ParseRow(const std::string& csvRow, const size_t& lineNum, Row& outRow)
+ParsedRowResult Writer::ParseRow(const std::string& csvRow, const size_t& lineNum, const bool& includeCredits, Row& outRow)
 {
     std::string line = csvRow;
     std::erase(line, '\r'); // every row has a carriage return at the end of it
@@ -33,8 +33,10 @@ ParsedRowResult Writer::ParseRow(const std::string& csvRow, const size_t& lineNu
 
     // validate that every column stores a non-empty string
     static constexpr const char* columnNames[] = {"time","timestring", "quote", "title", "author"};
+    const size_t numCols = splitRow.size();
+    const size_t numColumnsToCheck = includeCredits ? numCols : numCols - 2; // title and author can be empty if includeCredits is false
     std::string missing;
-    for (size_t i = 1; i < splitRow.size(); ++i)
+    for (size_t i = 1; i < numColumnsToCheck; ++i)
     {
         if (splitRow[i].empty()) {
             missing += (missing.empty() ? "" : ", ") + std::string(columnNames[i]);

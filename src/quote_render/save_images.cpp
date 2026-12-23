@@ -38,7 +38,7 @@ void Writer::SaveImages()
     while (std::getline(quoteFile, strRow))
     {
         lineNum++;
-        if (ParseRow(strRow, lineNum, row) != ParsedRowResult::kParsed)
+        if (ParseRow(strRow, lineNum, INCLUDE_CREDITS, row) != ParsedRowResult::kParsed)
             continue;
 
         int currTotal = row.hour * 60 + row.minute;

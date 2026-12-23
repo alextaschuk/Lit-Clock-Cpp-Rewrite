@@ -55,7 +55,7 @@ enum class ParsedRowResult {
     kParsed              = 0, // The row was successfully parsed
     kInvalidColumnCount  = 1, // The row does not have exactly 5 columns.
     kInvalidTimeColumn   = 2, // The `Time` column is not in the 24-hour HH:MM format.
-    kContainsEmptyString = 3, // One or more columns contain an empty string.
+    kContainsEmptyString = 3, // One or more required columns contain an empty string.
 };
 
 
@@ -141,12 +141,14 @@ class Writer {
     //
     // `csvRow`: A row from the CSV.
     // `lineNum`: The row's line number in the CSV.
+    // `includeCredits`: `true` if the quote's credits will be rendered. If
+    // `false`, the `title` and `author` columns may be empty.
     // `outRow`: Output parameter. The `Row` struct to parse `csvRow's` data
     // into. If the row is invalid, `outRow` is left untouched.
     //
     // Returns a value from `ParsedRowResult`; `kParsed` on success, or
     // the reason the row is invalid otherwise.
-    static ParsedRowResult ParseRow(const std::string& csvRow, const size_t& lineNum, Row& outRow);
+    static ParsedRowResult ParseRow(const std::string& csvRow, const size_t& lineNum, const bool& includeCredits, Row& outRow);
 
 
     // Renders a single quote into an image.
