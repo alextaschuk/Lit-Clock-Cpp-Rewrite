@@ -34,8 +34,10 @@ void displayStartupMsg(Horologium& horologium)
         "Literary Quote Clock is Starting…",
         "Literary Quote Clock is Starting…",
         "", 
-        ""
+        "",
     };
+    startupMessage.timestringPos = 0;
+    
     std::vector<unsigned char> startupImage8bpp = horologium.writer.RenderQuote(startupMessage, false);
     std::vector<unsigned char> startupImage4bpp = horologium.ConvertTo4Bpp(startupImage8bpp);
     
